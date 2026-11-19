@@ -155,6 +155,7 @@ pub extern "C" fn cw_load(
     height: u32,
 ) -> i32 {
     let bytes = unsafe { Vec::from_raw_parts(ptr, len, len) };
+    systemless::systems::macintosh::text_focus::reset();
     // `game::new_runner`'s configuration, with the theme named: upstream's
     // library default became its own chrome in 0.33, and this front end shows
     // the classic look every Cythera reference capture was taken against.
@@ -803,6 +804,14 @@ pub extern "C" fn cw_key_down(mac_key: u32, char_code: u32) {
 #[no_mangle]
 pub extern "C" fn cw_key_up(mac_key: u32, char_code: u32) {
     with_state(|s| s.runner.push_key_up(mac_key as u8, char_code as u8));
+}
+
+/// 1 while the guest has a text field active (TEActivate without a later
+/// TEDeactivate or TEDispose), else 0: a host without a keyboard shows one
+/// then. The fork's `text_focus` has the reasoning.
+#[no_mangle]
+pub extern "C" fn cw_text_active() -> i32 {
+    (systemless::systems::macintosh::text_focus::active() != 0) as i32
 }
 
 /// Move the mixed audio out of the runner. Unsigned 8-bit mono PCM at

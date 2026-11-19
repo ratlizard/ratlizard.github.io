@@ -40,6 +40,8 @@ final class Native {
     static native void mouseUp(int v, int h);
     static native void keyDown(int macKey, int charCode);
     static native void keyUp(int macKey, int charCode);
+    /** Whether the game has a text field active. Any thread: it reads one value the fork keeps. */
+    static native boolean textActive();
     static native String haltReason();
     static native int tuneInstall(int checksum, byte[] bytes);
     static native int audioDrain(byte[] out);

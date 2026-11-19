@@ -19,9 +19,11 @@ import android.view.View;
  * 860 of the 1080 (work/deerlog/s10.png, 12 November 2026), so the drawer
  * fills that space and covers the message and party bars while it is open.
  *
- * A tab above that space opens and closes it. The drawer does not yet open by
- * itself when the game asks for text: that needs the fork to say when a text
- * field is active.
+ * A tab above that space opens and closes it. The drawer also opens by itself
+ * when the game makes a text field active, and closes when the field goes,
+ * unless it was opened from the tab: the fork reports the field
+ * (Native.textActive, the fork's text_focus), and the drawer asks every
+ * WATCH ms.
  *
  * F1 to F10 are here because Cast has no key of its own and is not on the
  * chef (the maintainer, 18 November 2026). F1 to F10 are the Magic Buttons
@@ -34,6 +36,8 @@ import android.view.View;
 final class Keys extends View {
     /** Ms a key is held down. */
     static final long HOLD = 80;
+    /** Ms between asks whether the game has a text field active. */
+    static final long WATCH = 250;
     /** The drawer's top, and its sides, as fractions of the display (see above). */
     static final float TOP = 860f / 1080, LEFT = 0.25f, RIGHT = 0.75f;
     /** The tab, in display pixels. */
@@ -101,7 +105,25 @@ final class Keys extends View {
         back = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
     final RectF r = new RectF();
     boolean open, shift, figures;
+    /** Whether the game had a text field active at the last ask, and whether the drawer is open because of it. */
+    boolean field, openedByField;
     Key pressed;
+
+    final Runnable watch = new Runnable() {
+        @Override public void run() {
+            boolean now;
+            try { now = Native.textActive(); } catch (UnsatisfiedLinkError notYet) { now = false; }
+            if (now != field) {
+                field = now;
+                if (now && !open) { open = true; openedByField = true; Events.note("[keys] open: a text field"); invalidate(); }
+                else if (!now && openedByField) { open = false; openedByField = false; Events.note("[keys] hidden: no text field"); invalidate(); }
+            }
+            ui.postDelayed(this, WATCH);
+        }
+    };
+
+    @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); ui.postDelayed(watch, WATCH); }
+    @Override protected void onDetachedFromWindow() { ui.removeCallbacks(watch); super.onDetachedFromWindow(); }
 
     Keys(MainActivity a) {
         super(a);
@@ -162,7 +184,7 @@ final class Keys extends View {
         float x = e.getX(), y = e.getY();
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
             tabRect(r);
-            if (r.contains(x, y)) { open = !open; Events.note("[keys] " + (open ? "open" : "hidden")); invalidate(); return true; }
+            if (r.contains(x, y)) { open = !open; openedByField = false; Events.note("[keys] " + (open ? "open" : "hidden")); invalidate(); return true; }
             if (!open || y < top() || x < left() || x > right()) return false;
             Key k = layout(null, x, y);
             if (k != null) press(k);

@@ -54,6 +54,7 @@ extern void cw_mouse_down(int32_t v, int32_t h);
 extern void cw_mouse_up(int32_t v, int32_t h);
 extern void cw_key_down(uint32_t key, uint32_t ch);
 extern void cw_key_up(uint32_t key, uint32_t ch);
+extern int32_t cw_text_active(void);
 extern const uint8_t *cw_audio_drain(void);
 extern size_t cw_audio_len(void);
 extern int32_t cw_tune_install(uint32_t checksum, const uint8_t *ptr, size_t len);
@@ -152,6 +153,7 @@ FN(void, mouseDown)(JNIEnv *env, jclass c, jint v, jint h) { cw_mouse_down(v, h)
 FN(void, mouseUp)(JNIEnv *env, jclass c, jint v, jint h) { cw_mouse_up(v, h); }
 FN(void, keyDown)(JNIEnv *env, jclass c, jint key, jint ch) { cw_key_down(key, ch); }
 FN(void, keyUp)(JNIEnv *env, jclass c, jint key, jint ch) { cw_key_up(key, ch); }
+FN(jboolean, textActive)(JNIEnv *env, jclass c) { return cw_text_active() != 0; }
 FN(jstring, haltReason)(JNIEnv *env, jclass c) {
     size_t len = cw_halt_reason_len();
     return len ? utf8(env, cw_halt_reason(), len) : (*env)->NewStringUTF(env, "");
