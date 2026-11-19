@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
         android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
         frame.addView(view);
         frame.addView(rings);
+        frame.addView(new Keys(this));
         setContentView(frame);
         hideSystemBars();
         view.getHolder().addCallback(new SurfaceHolder.Callback() {

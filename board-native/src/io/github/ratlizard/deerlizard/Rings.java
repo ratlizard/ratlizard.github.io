@@ -42,7 +42,8 @@ import android.view.View;
  * (TDroppableWindow::MouseRoutine), 128 plus ChangeCursor's number: 170 the
  * plain arrow (42), 141 Look (13), 160 Talk (32), 162 Attack (34), 165 Use
  * (37). Take sets none, so it has 140 (12), the cursor of an item being
- * dragged. Without the pictures, the names are written instead.
+ * dragged. Use has 151, the hand with a raised finger, in place of 165's
+ * green cross (the maintainer's choice, 18 November 2026). Without the pictures, the names are written instead.
  *
  * Nothing is drawn for a piece that is not down. The view takes no touches;
  * MainActivity's view below it does.
@@ -53,7 +54,7 @@ final class Rings extends View {
     /** The mill's turn arc: display pixels from the centre to its middle, and its width. */
     static final float ARC = 160, ARC_WIDTH = 80;
     /** The program's cursor ('crsr') for each of PieceStick.COMMANDS. build.sh reads this line. */
-    static final int[] CURSORS = {170, 141, 160, 162, 165, 140};
+    static final int[] CURSORS = {170, 141, 160, 162, 151, 140};
     /** Display pixels a cursor's 16 is drawn at. */
     static final int ICON = 64;
     final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG), held = new Paint(Paint.ANTI_ALIAS_FLAG),
