@@ -79,19 +79,19 @@ final class Keys extends View {
         Key[] r = new Key[12];
         r[0] = new Key("Esc", 1, ESC, 0x1B);
         for (int i = 0; i < 10; i++) r[1 + i] = new Key("F" + (i + 1), 1, F_KEYS[i], 0x10);
-        r[11] = new Key("⌫", 1, DELETE, 0x08);   // the erase-to-the-left sign
+        r[11] = new Key("\u232B", 1, DELETE, 0x08);   // the erase-to-the-left sign
         TOP_ROW = r;
     }
     static final Key[][] LETTERS = {
         TOP_ROW,
         chars("qwertyuiop-'"),
-        row(new Key("⇧", 1, SHIFT, 0), chars("asdfghjkl"), new Key("Return", 2, RETURN, 0x0D)),
+        row(new Key("\u21E7", 1, SHIFT, 0), chars("asdfghjkl"), new Key("Return", 2, RETURN, 0x0D)),
         row(new Key("123", 1, NUMBERS, 0), chars("zxcvbnm"), new Key("space", 3, SPACE, ' '), ch('?')),
     };
     static final Key[][] FIGURES = {
         TOP_ROW,
         chars("1234567890-'"),
-        row(new Key("⇧", 1, SHIFT, 0), chars(",.!?:;()\""), new Key("Return", 2, RETURN, 0x0D)),
+        row(new Key("\u21E7", 1, SHIFT, 0), chars(",.!?:;()\""), new Key("Return", 2, RETURN, 0x0D)),
         row(new Key("abc", 1, NUMBERS, 0), chars("/,.-'!?"), new Key("space", 3, SPACE, ' '), ch('?')),
     };
 
