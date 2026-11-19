@@ -21,13 +21,20 @@ import android.view.View;
  * piece points; a small circle at the centre, inside which turning counts;
  * and a line from the centre to where the piece is now.
  *
- * The mill fills an arc round the small circle as a turn builds; when a turn
- * passes, the whole ring flashes for FLASH ms.
+ * The mill fills an arc as a turn builds, ARC pixels out and ARC_WIDTH wide,
+ * so that it shows past the mill's base: at 40 pixels out it was under the
+ * base (the maintainer, 12 November 2026). When a turn passes, the whole
+ * ring flashes for FLASH ms.
  *
- * The chef has its commands around the outside of its ring, clockwise from
- * the top as PieceStick.COMMANDS has them, each drawn as one of the
- * program's cursors (CURSORS; cursors.py writes them at build time), the
- * one the dial reads on a lit square. The slice it is pushed into flashes
+ * While one piece points, the other can do nothing (PieceStick) and is drawn
+ * in gray at half strength.
+ *
+ * Above the chef's ring is the one command the dial reads, drawn as one of
+ * the program's cursors (CURSORS; cursors.py writes them at build time) with
+ * its name under it. When the dial moves on, the old command slides to one
+ * side and fades while the new one slides in from the other, over FADE ms.
+ * The maintainer asked on 12 November 2026 for one icon as a carousel in
+ * place of all six round the ring. The slice it is pushed into flashes
  * when the command is carried out. A command armed from the keyboard shows
  * one targeting cursor, 136, for every verb (TDroppableWindow::CursorRoutine,
  * the workbench's doc/functions). These are the cursors the program sets when
@@ -42,7 +49,9 @@ import android.view.View;
  */
 final class Rings extends View {
     static final float RADIUS = 230, WIDTH = 40, INNER = 40;
-    static final long FLASH = 450;
+    static final long FLASH = 450, FADE = 260;
+    /** The mill's turn arc: display pixels from the centre to its middle, and its width. */
+    static final float ARC = 160, ARC_WIDTH = 80;
     /** The program's cursor ('crsr') for each of PieceStick.COMMANDS. build.sh reads this line. */
     static final int[] CURSORS = {170, 141, 160, 162, 165, 140};
     /** Display pixels a cursor's 16 is drawn at. */
@@ -51,7 +60,10 @@ final class Rings extends View {
         slice = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG),
         flash = new Paint(Paint.ANTI_ALIAS_FLAG), label = new Paint(Paint.ANTI_ALIAS_FLAG),
         chosen = new Paint(Paint.ANTI_ALIAS_FLAG), plate = new Paint(Paint.ANTI_ALIAS_FLAG),
-        pixels = new Paint();
+        pixels = new Paint(), turnArc = new Paint(Paint.ANTI_ALIAS_FLAG), gray = new Paint();
+    /** The command shown above the chef, the one before it, and when it changed. */
+    int shown = -1, before = -1;
+    long changedAt;
     final RectF box = new RectF(), inner = new RectF(), wedge = new RectF();
     final Rect to = new Rect();
     final Bitmap[] icons = new Bitmap[PieceStick.COMMANDS.length];
@@ -63,6 +75,11 @@ final class Rings extends View {
         slice.setStyle(Paint.Style.FILL); slice.setColor(0x60F0C040);
         line.setStyle(Paint.Style.STROKE); line.setStrokeWidth(6); line.setColor(0xD0F0C040);
         flash.setStyle(Paint.Style.FILL);
+        turnArc.setStyle(Paint.Style.STROKE); turnArc.setStrokeWidth(ARC_WIDTH); turnArc.setColor(0xE0F0C040);
+        android.graphics.ColorMatrix noColour = new android.graphics.ColorMatrix();
+        noColour.setSaturation(0);
+        gray.setColorFilter(new android.graphics.ColorMatrixColorFilter(noColour));
+        gray.setAlpha(0x80);
         plate.setStyle(Paint.Style.FILL);
         for (Paint p : new Paint[] { label, chosen }) {
             p.setTextSize(30); p.setTextAlign(Paint.Align.CENTER); p.setShadowLayer(4, 0, 0, 0xFF000000);
@@ -107,7 +124,9 @@ final class Rings extends View {
         }
         long now = SystemClock.uptimeMillis();
         boolean animating = false;
+        boolean millActs = m.octant >= 0 && !m.blocked, chefActs = d.octant >= 0 && !d.blocked;
         if (m.down()) {
+            if (chefActs) canvas.saveLayer(null, gray);
             long since = now - passedAt;
             boolean flashing = passedAt != 0 && since < FLASH;
             if (flashing) {
@@ -120,11 +139,14 @@ final class Rings extends View {
             // anticlockwise and Android's angles clockwise.
             double part = m.turned % PieceStick.TURN;
             if (Math.abs(part) > 2) {
-                inner.set(m.cx - INNER, m.cy - INNER, m.cx + INNER, m.cy + INNER);
-                canvas.drawArc(inner, -90, (float) (-part / PieceStick.TURN * 360), false, held);
+                inner.set(m.cx - ARC, m.cy - ARC, m.cx + ARC, m.cy + ARC);
+                canvas.drawArc(inner, -90, (float) (-part / PieceStick.TURN * 360), false, turnArc);
             }
+            if (chefActs) canvas.restore();
         }
+        if (command != shown) { before = shown; shown = command; changedAt = now; }
         if (d.down()) {
+            if (millActs) canvas.saveLayer(null, gray);
             long since = now - actedAt;
             Paint fill = slice;
             if (actedAt != 0 && since < FLASH) {
@@ -133,29 +155,42 @@ final class Rings extends View {
                 animating = true;
             }
             drawStick(canvas, d.cx, d.cy, d.x, d.y, d.octant, false, fill);
+            // The command above the ring, and the one before it on its way
+            // out. Clockwise on the dial slides to the left.
             int n = PieceStick.COMMANDS.length;
-            float sweep = 360f / n, r = RADIUS + WIDTH / 2 + ICON * 0.75f;
-            for (int i = 0; i < n; i++) {
-                double a = Math.toRadians(-90 + i * sweep);
-                float ix = d.cx + (float) Math.cos(a) * r, iy = d.cy + (float) Math.sin(a) * r;
-                boolean on = i == command;
-                if (icons[i] != null) {
-                    int half = ICON / 2 + 8;
-                    plate.setColor(on ? 0xE0F0C040 : 0x90000000);
-                    canvas.drawRoundRect(ix - half, iy - half, ix + half, iy + half, 10, 10, plate);
-                    to.set((int) ix - ICON / 2, (int) iy - ICON / 2, (int) ix + ICON / 2, (int) iy + ICON / 2);
-                    canvas.drawBitmap(icons[i], null, to, pixels);
-                } else {
-                    Paint t = on ? chosen : label;
-                    canvas.drawText(PieceStick.COMMANDS[i], ix, iy - (t.ascent() + t.descent()) / 2, t);
-                }
-            }
+            float iy = d.cy - RADIUS - WIDTH / 2 - ICON - 40;
+            float t = before < 0 ? 1 : Math.min(1, (now - changedAt) / (float) FADE);
+            if (t < 1) animating = true;
+            int side = (before + 1) % n == shown ? 1 : -1;
+            float slide = ICON * 2;
+            if (before >= 0 && t < 1) drawCommand(canvas, before, d.cx - side * slide * t, iy, 1 - t);
+            drawCommand(canvas, shown, d.cx + side * slide * (1 - t), iy, t);
+            if (millActs) canvas.restore();
         }
         if (animating) postInvalidateOnAnimation();
+    }
+
+    /** Command I at X, Y: its cursor on a plate with its name under it, at OPACITY. */
+    void drawCommand(Canvas canvas, int i, float x, float y, float opacity) {
+        int a = Math.round(opacity * 255);
+        if (a <= 0) return;
+        int half = ICON / 2 + 8;
+        if (icons[i] != null) {
+            plate.setColor(0xF0C040); plate.setAlpha(Math.round(0xE0 * opacity));
+            canvas.drawRoundRect(x - half, y - half, x + half, y + half, 10, 10, plate);
+            to.set((int) x - ICON / 2, (int) y - ICON / 2, (int) x + ICON / 2, (int) y + ICON / 2);
+            pixels.setAlpha(a);
+            canvas.drawBitmap(icons[i], null, to, pixels);
+            pixels.setAlpha(255);
+        }
+        chosen.setAlpha(a);
+        canvas.drawText(PieceStick.COMMANDS[i], x, y + half + 34, chosen);
+        chosen.setAlpha(255);
     }
 
     static void copy(PieceStick.Stick from, PieceStick.Stick to) {
         to.contact = from.contact; to.cx = from.cx; to.cy = from.cy; to.x = from.x; to.y = from.y;
         to.octant = from.octant; to.turned = from.turned;
+        to.blocked = from.blocked;
     }
 }

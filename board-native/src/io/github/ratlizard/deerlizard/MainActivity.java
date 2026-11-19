@@ -83,6 +83,9 @@ public class MainActivity extends Activity {
     void setUndither(boolean on) {
         settings.edit().putBoolean("undither", on).apply();
         Native.setUndither(on);
+        // The maintainer asked for a toast when it is switched (12 November 2026).
+        runOnUiThread(() -> android.widget.Toast.makeText(this, on ? "Undither On" : "Undither Off",
+            android.widget.Toast.LENGTH_SHORT).show());
         Events.note("[menu] undither " + (on ? "on" : "off"));
     }
 
