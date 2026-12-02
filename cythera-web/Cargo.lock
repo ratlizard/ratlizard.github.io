@@ -359,7 +359,7 @@ dependencies = [
  "cranelift-native",
  "libc",
  "log",
- "memmap2",
+ "memmap2 0.2.3",
  "region",
  "target-lexicon",
  "wasmtime-internal-jit-icache-coherence",
@@ -669,14 +669,15 @@ checksum = "f9f8bd3e56ce4dfc153cf470fffbfa98c7620958b312ca5c3a4b8d5181fd13c6"
 
 [[package]]
 name = "m68k"
-version = "0.14.7"
+version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "91cac6cd830bba6da0f6d75dc59d3f2315fb207b4557c5ae7851f212a801f454"
+checksum = "77f7c4d3c8038dbe0d489c8cebe6888050420af0bc8ab07a1f0c8bceb6007518"
 dependencies = [
  "cranelift-codegen",
  "cranelift-frontend",
  "cranelift-jit",
  "cranelift-module",
+ "cranelift-native",
 ]
 
 [[package]]
@@ -705,6 +706,15 @@ name = "memmap2"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "723e3ebdcdc5c023db1df315364573789f8857c11b631a2fdfad7c00f5c046b4"
+dependencies = [
+ "libc",
+]
+
+[[package]]
+name = "memmap2"
+version = "0.9.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6b0ca1155a9ecc25aa12e8313a119f32edf0255fea2f44839c4ac0a12b2ac157"
 dependencies = [
  "libc",
 ]
@@ -811,9 +821,9 @@ dependencies = [
 
 [[package]]
 name = "ppc"
-version = "0.8.1"
+version = "0.9.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dbcb7b9661c8e22fe004b9945e8dc9c5eb313b41f06994968bbddb342513452b"
+checksum = "85455dbaac4db8a080995648c3aacb6942877424945b00e27a3a8b7b84fd576d"
 dependencies = [
  "cranelift-codegen",
  "cranelift-frontend",
@@ -1062,7 +1072,7 @@ dependencies = [
 
 [[package]]
 name = "systemless"
-version = "0.110.1"
+version = "0.128.1"
 dependencies = [
  "base64",
  "bzip2",
@@ -1072,6 +1082,7 @@ dependencies = [
  "image",
  "libm",
  "m68k",
+ "memmap2 0.9.12",
  "num-bigint",
  "num-rational",
  "num-traits",
