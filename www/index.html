@@ -342,8 +342,7 @@ async function loadWasm() {
   for (const id of ['play', 'saves', 'bench', 'menubtn', 'cheatbtn', 'musicbtn', 'patchbtn']) document.getElementById(id).disabled = false;
 }
 const wasmReady = loadWasm().catch(e => { say('module failed to load: ' + e); statEl.textContent = 'module failed to load'; throw e; });
-// Saves, substitute music and patches are filed under the game they belong
-// to, and that has to outlive a change of where the game is fetched from: a
+// Saves, substitute music and patches are filed under their game, and that has to outlive a change of where the game is fetched from: a
 // character must not vanish from the Saves panel because the page started
 // downloading a different copy of Cythera. Both archive.org sources below are
 // Cythera and a character moves between its point releases either way (the
@@ -2159,7 +2158,7 @@ function startWorklet() {
   }).finally(() => URL.revokeObjectURL(url));
 }
 // Everything in the ring is dropped: the guest is about to jump forward and
-// what is queued belongs to a moment that will not be played.
+// what is queued is for a moment that will not be played.
 function resetAudio() {
   wasm.cw_audio_drain(); nextAudioTime = 0;
   if (audioNode) { audioNode.port.postMessage('reset'); audioQueued = 0; audioConsumed = 0; audioConsumedAt = audioCtx.currentTime; }

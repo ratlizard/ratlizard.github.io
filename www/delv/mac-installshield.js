@@ -32,7 +32,7 @@
    resource fork whose instruments match the Mac copy.
 
    THE COMPRESSION is PKWARE's DCL implode ("blast", after Mark Adler's
-   decoder in zlib's contrib/, which this follows in shape, written afresh
+   decoder in zlib's contrib/, which this follows in shape, written independently
    from the format). Two header bytes: whether literals are Huffman coded,
    and the dictionary size as a count of low distance bits (4, 5 or 6). Then
    a bit stream, least significant bit first: a 0 is a literal, a 1 a match

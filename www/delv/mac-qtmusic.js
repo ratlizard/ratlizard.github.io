@@ -497,8 +497,8 @@ const QT_OUTPUT_GAIN = 1 / 2;
    through the instruments. Returns { left, right, rate, missing }: two
    Float32Arrays, and the parts whose instrument the set does not have.
    By default the tune is scaled so its loudest sample is just under full.
-   With opts.quicktimeLevel it plays at QuickTime's own level instead
-   (QT_OUTPUT_GAIN), so each tune keeps its loudness against the others. */
+   With opts.quicktimeLevel it plays at QuickTime's level instead
+   (QT_OUTPUT_GAIN), so each tune retains its loudness against the others. */
 function qtmaRender(events, tones, lib, opts) {
   opts = opts || {};
   const rate = opts.rate || 44100, ups = opts.unitsPerSecond || 600;
@@ -949,7 +949,7 @@ function midiToQtma(midiBytes, opts) {
   const ups = opts.unitsPerSecond || QTMA_UNITS_PER_SECOND;
   const like = opts.like ? qtmaHeaderParts(opts.like) : null;
   const model = like && like.parts.find(p => p.info) || null;
-  if (!model) throw new Error('the import needs a tune to take the synthesizer’s name from, and has none');
+  if (!model) throw new Error('the import has no tune to take the synthesizer’s name from');
   const midi = midiRead(midiBytes);
   const dropped = {};
   const drop = why => { dropped[why] = (dropped[why] || 0) + 1; };

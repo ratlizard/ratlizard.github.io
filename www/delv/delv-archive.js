@@ -44,7 +44,7 @@
    inside the file -- getResourceBytes, buildXrefIndex, buildScriptTextIndex
    all see 34 real subindexes and nothing that could point outside the bytes.
    `derived` has the tables this tier and the page build from the archive,
-   under derivedTable(); they belong to these bytes and to no others, which
+   under derivedTable(); they describe these bytes and no others, which
    is why they are kept here rather than in a variable somewhere. Null when
    the (offset, length) pair at 0x80 does not describe a master index. */
 function openDelverArchive(bytes) {
