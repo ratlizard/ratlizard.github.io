@@ -232,6 +232,7 @@
 <!-- grimoire's Delver format code, copied verbatim; see delv/README.md. Plain
      scripts defining globals, in dependency order, before the page's scripts. -->
 <script src="delv/mac-bytes.js"></script>
+<script src="delv/mac-resfork.js"></script>
 <script src="delv/mac-containers.js"></script>
 <script src="delv/mac-stuffit.js"></script>
 <script src="delv/delv-archive.js"></script>
@@ -466,9 +467,13 @@ window.addEventListener('orientationchange', () => setTimeout(fitToViewport, 120
 
 const MAC_EPOCH_OFFSET = 2082844800;
 // Cythera's start screen is laid out for 640x480 and the game itself runs at
-// any larger size, its windows free to move. So: portrait is 640 wide and
-// fills the height, landscape is 480 high and fills the width, and the
-// canvas then covers the stage at the device's aspect. ?w=&h= overrides.
+// any larger size, its windows free to move. Its title art has a frame 16
+// pixels wide on each side, outside the 640, so art and frame together are
+// 672 wide (measured on 16 December 2026). At 640 the frame's left and right
+// edges were just off the screen. So: portrait is 672 wide and fills the
+// height, landscape is 480 high and fills the width but is never narrower
+// than 672, and the canvas then covers the stage at the device's aspect.
+// ?w=&h= overrides.
 // The space is measured rather than estimated: the page is a column of the
 // bar and the stage, so the game's height is the page's height minus the
 // bar's, minus whatever padding the stage leaves at its edges for the camera
@@ -478,6 +483,7 @@ const MAC_EPOCH_OFFSET = 2082844800;
 // it: taking the stage's box instead of this arithmetic looks tidier and
 // is wrong, since at boot the log is still showing and the game is then laid
 // out for a stage 79 px shorter than the one it ends up in.
+const FRAMED_WIDTH = 672;
 function chooseScreen() {
   const q = new URLSearchParams(location.search);
   if (q.get('w') && q.get('h')) return [Math.max(640, +q.get('w')), Math.max(480, +q.get('h'))];
@@ -489,8 +495,8 @@ function chooseScreen() {
   const insetX = stage.offsetWidth - stage.clientWidth, insetY = stage.offsetHeight - stage.clientHeight;
   const vw = Math.max(1, Math.round(body.width - insetX));
   const vh = Math.max(1, Math.round(body.height - bar.height - insetY));
-  if (vh >= vw) return [640, Math.min(2048, Math.max(480, Math.round(640 * vh / vw)))];
-  return [Math.min(2048, Math.max(640, Math.round(480 * vw / vh))), 480];
+  if (vh >= vw) return [FRAMED_WIDTH, Math.min(2048, Math.max(480, Math.round(FRAMED_WIDTH * vh / vw)))];
+  return [Math.min(2048, Math.max(FRAMED_WIDTH, Math.round(480 * vw / vh))), 480];
 }
 const POWERPC = new URLSearchParams(location.search).get('ppc') !== '0';
 let booted = false, W = 0, H = 0, canvas = document.getElementById('screen'), ctx = canvas.getContext('2d');
@@ -530,7 +536,7 @@ async function bootOnce() {
   noteHeap();
   const lazyCount = await importLazyFiles();
   if (lazyCount) say(`${lazyCount} CD files on the disk, read when the game needs them`);
-  const restored = await restoreSaves();
+  const restored = await restoreSaves(sw, sh);
   const tunes = await restoreMusic();
   const patched = await applyPatches();
   await qtRenderGameTunes(QT_BOOT_WAIT_MS);
@@ -612,11 +618,80 @@ function importRecord(rec) {
   const pp = allocBytes(path), dp = rec.data.length ? allocBytes(rec.data) : 0, rp = rec.rsrc.length ? allocBytes(rec.rsrc) : 0;
   return wasm.cw_import(pp, path.length, rec.type, rec.creator, rec.flags, rec.created, rec.modified, dp, rec.data.length, rp, rec.rsrc.length);
 }
-async function restoreSaves() {
+async function restoreSaves(sw, sh) {
   let recs = [];
   try { recs = await listSaves(); } catch (e) { say('saves: could not open the store: ' + e); return 0; }
-  for (const rec of recs) importRecord(rec);
+  let toImport = recs;
+  try { toImport = withMapOnScreen(recs, sw, sh); }
+  catch (e) { say('map: the stored preferences could not be read (' + e.message + '), so the map position is the game\'s'); }
+  for (const rec of toImport) importRecord(rec);
   return recs.length;
+}
+
+// --- the map window's first position. In TMapWindow::TMapWindow the map is
+// one margin below the top of the screen and one margin in from the right,
+// and the margin is half the height left over after the map and the 144
+// pixels below it for the status window. The margin is the same across as
+// down, which is right on a screen wider than it is tall and wrong on a tall
+// one: on the phone's 672x1161 screen the margin is 348 and the map's left
+// edge is at 4, with its frame off the screen; at 640 wide it was at -1. A
+// position saved in the preference `Map Window Loc` is used in place of that
+// arithmetic, with no check against the screen (the workbench's
+// doc/preferences-file.md). So where the game's arithmetic, or a position
+// saved on another screen, would put the frame off this screen, a position
+// with the frame on it goes into the preference: across, the middle of the
+// screen, and down, the game's margin. Where both fit, the preference is
+// left as it is.
+const MAP_PREF = 'Map Window Loc';
+const MAP_SIDE = 320;       // WIND 129's size, the map's size on a screen over 504 high
+const MAP_FRAME = 16;       // room for the frame each side; the frame measured 11 on 16 December 2026
+const MAP_KEEP_CLEAR = 144; // the height under the map for the status window
+const MAC_MENU_BAR = 20;
+const PREFS_PATH = 'System Folder/Preferences/Cythera Preferences';
+// The result is `recs` with the preference file changed or added, or `recs`
+// unchanged when the map is already on the screen.
+function withMapOnScreen(recs, sw, sh) {
+  const acrossFits = r => r[1] - MAP_FRAME >= 0 && r[3] + MAP_FRAME <= sw;
+  const downFits = r => r[0] - MAP_FRAME >= MAC_MENU_BAR && r[2] + MAP_FRAME <= sh;
+  const prefs = recs.find(r => /\/Cythera Preferences$/.test('/' + r.path)) || null;
+  const fork = prefs && prefs.rsrc.length ? openResourceFork(prefs.rsrc) : null;
+  const spec = fork ? resourceForkSpec(fork) : { resources: [] };
+  const saved = spec.resources.find(r => r.type === 'Pref' && r.name === MAP_PREF && r.data.length === 8) || null;
+  let rect;
+  if (saved) {
+    const dv = new DataView(saved.data.buffer, saved.data.byteOffset, 8);
+    const was = [0, 2, 4, 6].map(at => dv.getInt16(at));
+    if (acrossFits(was) && downFits(was)) return recs;
+    const w = was[3] - was[1], h = was[2] - was[0];
+    const left = acrossFits(was) ? was[1] : Math.max(MAP_FRAME, Math.floor((sw - w) / 2));
+    const top = downFits(was) ? was[0] : Math.max(MAC_MENU_BAR + MAP_FRAME, Math.floor((sh - MAP_KEEP_CLEAR - h) / 2));
+    rect = [top, left, top + h, left + w];
+  } else {
+    // On a screen 504 high or less the map is smaller, and its position is
+    // on the screen already.
+    if (sh - MAP_KEEP_CLEAR <= 360) return recs;
+    const margin = Math.floor((sh - MAP_KEEP_CLEAR - MAP_SIDE) / 2);
+    const games = [margin, sw - margin - MAP_SIDE, margin + MAP_SIDE, sw - margin];
+    if (acrossFits(games) && downFits(games)) return recs;
+    const left = Math.floor((sw - MAP_SIDE) / 2);
+    rect = [margin, left, margin + MAP_SIDE, left + MAP_SIDE];
+  }
+  const data = new Uint8Array(8);
+  const out = new DataView(data.buffer);
+  rect.forEach((v, i) => out.setInt16(i * 2, v));
+  if (saved) saved.data = data;
+  else {
+    const ids = spec.resources.filter(r => r.type === 'Pref').map(r => r.id);
+    spec.resources.push({ type: 'Pref', id: ids.length ? Math.max(...ids) + 1 : 128, name: MAP_PREF, attrs: 0, data });
+    if (spec.typeOrder && !spec.typeOrder.includes('Pref')) spec.typeOrder.push('Pref');
+  }
+  const now = Math.floor(Date.now() / 1000) + MAC_EPOCH_OFFSET;
+  const rec = prefs
+    ? { ...prefs, rsrc: writeResourceFork(spec) }
+    : { path: PREFS_PATH, type: 0x70726566 /* 'pref' */, creator: 0x3F3F3F3F /* '????' */, flags: 0,
+        created: now, modified: now, data: new Uint8Array(0), rsrc: writeResourceFork(spec) };
+  say(`map: ${saved ? 'moved the saved map position' : 'set the map position'} to ${rect[1]},${rect[0]}, with its frame on the ${sw}x${sh} screen`);
+  return prefs ? recs.map(r => r === prefs ? rec : r) : recs.concat(rec);
 }
 let syncing = false;
 async function syncSaves() {

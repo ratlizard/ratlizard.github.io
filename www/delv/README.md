@@ -1,21 +1,23 @@
 # Vendored copies of grimoire's Delver format code
 
-Nine files, copied verbatim from `ratlizard/grimoire`'s `js/`. Four the page
-loads, for the Patches panel:
+Nine files, copied verbatim from `ratlizard/grimoire`'s `js/`. The page
+loads five. Four of them are for the Patches panel, and `mac-resfork.js` is
+for the map window's position in the preferences file.
 
 | | |
 |---|---|
 | `mac-bytes.js` | big-endian readers, Mac Roman, Pascal strings |
+| `mac-resfork.js` | a resource fork's reader and writer. The page reads and rewrites the game's preferences file with it, and the music worker reads the instrument file |
 | `mac-containers.js` | BinHex 4.0 and MacBinary, the two single-file wrappers a patch travels in |
 | `mac-stuffit.js` | reads a StuffIt archive: its catalog, its stored forks, and methods 13 and 15 decompressed. Any other method it names and stops on |
 | `delv-archive.js` | the Delver Archive reader and writer, and `mergeDelverPatch` |
 
-And five more that only the music worker loads (`../qt-music.js`, after
-`mac-bytes.js`), to play the game's tunes through QuickTime 3's instruments:
+And four more that only the music worker loads (`../qt-music.js`, after
+`mac-bytes.js` and `mac-resfork.js`), to play the game's tunes through
+QuickTime 3's instruments:
 
 | | |
 |---|---|
-| `mac-resfork.js` | a resource fork's map and data, which is what the instrument file is |
 | `mac-media.js` | `wavHeader`, which `mac-qtmusic.js` names |
 | `mac-vise.js` | `inflateRaw`, for the zip the QuickTime 3 installer is |
 | `mac-installshield.js` | the InstallShield 3 archive inside that zip |
