@@ -9,12 +9,12 @@
    application's 6.8 MB data fork, is STORED: method 0, no compression at
    all. That is also true of the 28 MB four-in-one bundle the page's
    gate downloads: all four installers' data forks in it are stored, and
-   only their resource forks are compressed, and the page does not use those.
-   So reading the catalog and handing back stored forks was enough for a
-   long time, and this file did no more than that.
+   only their resource forks are compressed, and those are of no use to the
+   page. So reading the catalog and handing back stored forks was enough for
+   a long time, and that was all that was in this file.
 
-   **It decompresses method 13 as well since 15 September 2026**, because
-   the patches section needs it. Every add-on the community released is
+   **It decompresses method 13 as well since 15 September 2026**, for the
+   patches section. Every add-on the community released is
    inside a StuffIt archive, and the one Magpie patch that exists is a
    method-13 fork inside `614_MagpiePumpkinPatch.sit.hqx` -- so the page
    could list that archive and not open what was in it, and using the
@@ -116,8 +116,8 @@ function parseStuffItClassic(bytes) {
  * offsets are XORed with 0xA5A5A5A5 unless the archive sets otherwise. The
  * entry header is 48 bytes plus the name, an optional comment, then a
  * metadata block with the Finder identity and, when bit 0 of its first
- * word is set, the resource fork's lengths. The forks follow: resource fork
- * first, then data fork. */
+ * word is set, the resource fork's lengths. After that are the forks,
+ * resource fork first, then data fork. */
 /* A StuffIt 5 entry's name: Mac Roman, except that StuffIt on Mac OS X wrote
    UTF-8 ("Fireworks ƒ" as the bytes of UTF-8's ƒ, read in Mac Roman "∆í"),
    and a name that is valid UTF-8 with any byte past ASCII is taken as that,
@@ -261,9 +261,9 @@ function stuffItFork(bytes, entry, which) {
    WHY THIS IS HERE. Everything the Cythera community ever released is inside
    a StuffIt archive, and the one Magpie patch that exists -- the file the
    page's patches section is for -- is method 13 inside
-   `614_MagpiePumpkinPatch.sit.hqx`. Without this, using that section meant
-   unpacking the .sit on a desktop with `unar` first, which is not a thing a
-   phone can do, so the feature's front door was shut to exactly the person
+   `614_MagpiePumpkinPatch.sit.hqx`. Without this, a visitor to that section
+   had to unpack the .sit on a desktop with `unar` first, which is not a
+   thing a phone can do, so the feature's front door was shut to exactly the person
    most likely to need it. Method 13 also opens Pandora's Box and the 1.0.1
    and 1.0.2 installers, whose forks are both method 13.
 
@@ -278,7 +278,8 @@ function stuffItFork(bytes, entry, which) {
    a prose description is not a thing to do when a correct one is readable.
 
    WHY NOT WEBASSEMBLY, which would have been wholesale rather than a port:
-   the crate compiles to wasm perfectly well, and the site could not load it.
+   the crate compiles to wasm perfectly well, but there was no way to load
+   the wasm on the site.
    There is no build step here and adding one is a standing no; and `js/`
    has to keep working from `file://`, where fetching a .wasm fails the same
    CORS check that rules out module scripts. Inlining a wasm blob as base64
@@ -292,8 +293,8 @@ function stuffItFork(bytes, entry, which) {
    `second` for the same when the last thing was a match, and `offset` for
    the bit length of the match distance. The first nibble of the stream sets
    which set of codes to use -- 0 for codes written into the stream ahead of
-   the data, 1 to 5 for one of five built-in sets -- and these files use
-   0, 1 and 2. */
+   the data, 1 to 5 for one of five built-in sets -- and in these files
+   there are only 0, 1 and 2. */
 
 /* Bits, low bit first, which is the order method 13 reads in.
 
@@ -305,7 +306,8 @@ function stuffItFork(bytes, entry, which) {
    Running out of input is not an error here. The Rust would underflow its
    bit count; this returns the zeros past the end and lets the caller stop,
    which it does -- decompress ends on the output length, and a truncated
-   stream shows up as a short result that stuffItFork rejects by length. */
+   stream shows up as a short result, which is an error at stuffItFork's
+   length check. */
 function sit13Bits(data) {
   let pos = 0, buf = 0, n = 0;
   const fill = () => {
@@ -485,8 +487,8 @@ const SIT13_OFFSET = [[5,6,3,3,3,3,3,3,3,4,6],[5,6,4,4,3,3,3,3,3,4,4,4,6],[6,7,4
      below each value gives each row's place, and walking that vector from the
      index in the block reproduces the original order.
    - **Randomisation** is a flag on the block. When it is set, the byte at
-     every position named by a walk of the 256-entry table has its low bit
-     flipped back. Nothing in the Cythera corpus sets it, so that path is
+     every position named by a walk of the 256-entry table is flipped back
+     in its low bit. Nothing in the Cythera corpus sets it, so that path is
      written from the specification and is not exercised by the check.
    - **The last stage** is a run-length code: four equal bytes are followed by
      a count of how many more of them there are.
@@ -655,8 +657,8 @@ function arsenicDecompress(packed, outLen) {
 /* ---- StuffIt method 2, LZW ------------------------------------------------
    Unix compress's LZW without its three-byte header: codes from 9 to 14 bits,
    low bit first; code 256 clears the table, so the first free code is 257.
-   Like compress, codes come in groups of eight: when the width grows, or a
-   clear comes in, the rest of the current group of eight codes is skipped. */
+   As in compress, codes are in groups of eight: when the width grows, or at
+   a clear, the rest of the current group of eight codes is skipped. */
 function sitLzwDecompress(packed, outLen) {
   const out = new Uint8Array(outLen);
   const prefix = new Uint16Array(1 << 14), suffix = new Uint8Array(1 << 14), stack = new Uint8Array(1 << 14);

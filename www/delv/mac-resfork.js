@@ -42,7 +42,7 @@ function openResourceFork(bytes) {
   const nameListOffRel = u16be(bytes, mapOff + 26);
   const typeListAbs = mapOff + typeListOffRel;
   inRange(typeListAbs, 2, 'type list');
-  // stored minus one, so a fork with no resources stores 0xFFFF
+  // stored minus one, so in a fork with no resources it is 0xFFFF
   const numTypes = (u16be(bytes, typeListAbs) + 1) & 0xFFFF;
   inRange(typeListAbs + 2, numTypes * 8, `type list (${numTypes} types)`);
 
@@ -97,16 +97,17 @@ function openResourceFork(bytes) {
   const fork = {
     bytes, dataOff, mapOff, dataLen, mapLen, typeList, resourcesByType,
 
-    // Reading a length costs nothing; copying the bytes does. A list only needs
-    // sizes, so it requests this and never touches the payload.
+    // Reading a length is cheap, and copying the bytes is slow. A list is
+    // only of sizes, so for a list this is called and the payload is never
+    // touched.
     sizeOf(type, entry) {
       const abs = dataOff + entry.dataOffRel;
       if (abs + 4 > bytes.length)
         throw new Error(`data offset ${abs} is past the end of the fork (${bytes.length} bytes)`);
       const len = u32be(bytes, abs);
       // slice() clamps, so without this an overlong length silently yields a
-      // short buffer and the decoders report a corrupt resource instead of a
-      // corrupt map.
+      // short buffer, and the error from the decoders is a corrupt resource
+      // instead of a corrupt map.
       if (abs + 4 + len > bytes.length)
         throw new Error(`declares ${len.toLocaleString()} bytes but only ${(bytes.length - abs - 4).toLocaleString()} remain in the fork`);
       return len;
@@ -143,9 +144,9 @@ function openResourceFork(bytes) {
  * The reader above has been here since the beginning; this is new, and it is
  * the piece that was standing between this repository and three things it
  * needed. Putting another TrueType in place of the game's `sfnt` needs it
- * (the styles name the family, not the file). Building Cythera's preferences
- * file needs it, which is what turns the cheat keys from a thing that is
- * documented into a thing a visitor can switch on: the code `©gra` is rejected
+ * (the styles name the family, not the file). So does building Cythera's
+ * preferences file, and with that file the cheat keys are no longer only
+ * documented: a visitor can switch them on. The code `©gra` is rejected
  * unless bit 0 of byte 3 of `'Pref'` 130 is set, and nothing in the game ever
  * sets it. And a fork is simply the other half of a Mac file, which this site
  * can otherwise only take apart.
@@ -155,7 +156,7 @@ function openResourceFork(bytes) {
  * line of this was written: the data area starts at 256 in each, every
  * resource sits flush against the one before it (450 gaps between resources
  * across the two files, every one of them zero -- no padding, no alignment),
- * the type list begins 28 bytes into the map, the name list follows the
+ * the type list is 28 bytes into the map, the name list is after the
  * reference lists, and the map's attribute word is zero. So this writes
  * exactly that, and `utilities/resfork_write_check.mjs` proves it by handing
  * each of the game's forks back through and requiring the bytes to come out
@@ -189,7 +190,7 @@ function resourceForkSpec(fork) {
     for (const e of fork.resourcesByType[t.type])
       out.push({ type: t.type, id: e.id, name: e.name, attrs: e.attrs, handle: e.handle,
                  data: fork.dataOf(t.type, e), dataOffRel: e.dataOffRel, nameOff: e.nameOff });
-  /* The array is the MAP's order -- types as the type list has them, and
+  /* The array is the MAP's order -- types in the type list's order, and
      within a type the reference list's order. `dataOffRel` on each resource
      is where its bytes actually sit, which is a third order again: in Cythera
      Data two `eSTM` resources are listed one way in the map and the other way
@@ -207,7 +208,7 @@ function resourceForkSpec(fork) {
 function writeResourceFork(resources, opts) {
   opts = opts || {};
   const list = Array.isArray(resources) ? resources : resources.resources;
-  if (!Array.isArray(list)) throw new Error('writeResourceFork expected an array of resources');
+  if (!Array.isArray(list)) throw new Error('not an array of resources (writeResourceFork)');
   const reserved = opts.reserved || (resources && resources.reserved) || null;
   const preamble = opts.mapPreamble || (resources && resources.mapPreamble) || null;
   const typeOrder = opts.typeOrder || (resources && resources.typeOrder) || null;
@@ -228,19 +229,19 @@ function writeResourceFork(resources, opts) {
   }
   if (typeOrder) {
     const presentTypes = new Set(types);
-    for (const t of typeOrder) if (!presentTypes.has(t)) throw new Error("typeOrder names '" + t + "', which no resource has");
-    if (typeOrder.length !== types.length) throw new Error('typeOrder names ' + typeOrder.length + ' types but the resources have ' + types.length);
+    for (const t of typeOrder) if (!presentTypes.has(t)) throw new Error("type '" + t + "' in typeOrder, and no resource of that type");
+    if (typeOrder.length !== types.length) throw new Error(typeOrder.length + ' types in typeOrder, and ' + types.length + ' in the resources');
     types.length = 0;
     for (const t of typeOrder) types.push(t);
   }
-  if (!types.length) throw new Error('a resource fork needs at least one resource');
+  if (!types.length) throw new Error('no resources (an empty resource fork is not allowed)');
   for (const t of types) if (byType.get(t).length > 65536)
     throw new Error("more than 65,536 resources of type '" + t + "'");
 
   /* The data area is written in `dataOffRel` order when every resource records
-     where it came from -- which is what a rewrite of an existing fork
-     supplies -- and in array order otherwise, which is what a fork built from
-     nothing needs. The map is written in array order either way. */
+     where it came from, as in a rewrite of an existing fork, and in array
+     order otherwise, as for a new fork. The map is written in array order
+     either way. */
   const placed = list.every(r => typeof r.dataOffRel === 'number')
     ? list.slice().sort((a, b) => a.dataOffRel - b.dataOffRel) : list;
   let dataLen = 0;
@@ -270,7 +271,7 @@ function writeResourceFork(resources, opts) {
   /* A FOURTH order. Where a resource records the offset its name had, the name
      goes back there; Cythera Data's name list is not in reference-list order
      and writing it that way moved two `eSTM` names eight bytes and nothing
-     else. A fork built from nothing has no such offsets and the names are
+     else. In a new fork there are no such offsets, and the names are
      simply laid down one after another as the map is walked. */
   const keepNameOffs = named.length > 0 && named.every(r => typeof r.nameOff === 'number' && r.nameOff >= 0);
   let nameBytes = 0;
@@ -280,7 +281,7 @@ function writeResourceFork(resources, opts) {
   // The map's fields are 24 bits for a data offset and 16 for a name or type
   // offset. Masking silently past them wrote a fork that read as another
   // fork, so a size the format has no room for throws instead.
-  if (dataLen > 0xFFFFFF) throw new Error('a resource fork has at most 16 MB of resource data, not ' + dataLen + ' bytes');
+  if (dataLen > 0xFFFFFF) throw new Error('too much resource data for one fork (' + dataLen + ' bytes, and the most is 16 MB)');
   if (mapLen > 0xFFFF) throw new Error('a resource map is at most 64 KB, not ' + mapLen + ' bytes');
   const out = new Uint8Array(dataOff + dataLen + mapLen);
 

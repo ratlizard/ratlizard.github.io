@@ -5,7 +5,7 @@
  *
  * WAV
  *   Two entry points, because the two callers hold their audio differently:
- *   the Delver sound decoder produces an Int16Array of frames, while the
+ *   the Delver sound decoder's result is an Int16Array of frames, while the
  *   classic `snd ` decoder hands back the raw sample bytes still in whatever
  *   width and channel count the resource declared. Both were separately
  *   implemented as "samplesToWav", with the same name and incompatible

@@ -69,7 +69,7 @@ function dclExplode(input, outputLength) {
   if (!DCL_TABLES) DCL_TABLES = { len: dclTable(DCL_LEN_REP), dist: dclTable(DCL_DIST_REP) };
   if (input.length < 2) throw new Error('too short for a DCL stream');
   const coded = input[0], dictBits = input[1];
-  if (coded === 1) throw new Error('a DCL stream with coded literals, which this page does not read');
+  if (coded === 1) throw new Error('unreadable DCL stream (coded literals)');
   if (coded !== 0) throw new Error('not a DCL stream (literal flag ' + coded + ')');
   if (dictBits < 4 || dictBits > 6) throw new Error('not a DCL stream (dictionary ' + dictBits + ')');
   const out = new Uint8Array(outputLength);

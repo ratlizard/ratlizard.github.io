@@ -3,9 +3,10 @@
  *
  * Needs mac-bytes.js. Load it first.
  *
- * A Mac file has a data fork and a resource fork. Everything that carried one
- * across a network or onto a non-Mac disk had to flatten that into a single
- * stream, and this decodes the three wrappers that actually turn up:
+ * A Mac file is in two forks, a data fork and a resource fork. For a trip
+ * across a network or onto a non-Mac disk, the two were flattened into a
+ * single stream, and here are decoders for the three wrappers that actually
+ * turn up:
  *
  *   BinHex 4.0 (.hqx)      7-bit text, from FTP and Usenet
  *   MacBinary (.bin)       binary, from BBSs and FTP
@@ -16,7 +17,7 @@
  * comment lines, the other handled a file with no resource fork. This is the
  * union of the two, plus AppleSingle, which neither had.
  *
- * Every decoder returns the same shape, or null:
+ * The result of every decoder is the same shape, or null:
  *
  *   { kind, name, type, creator, data, rsrc }
  *
@@ -211,9 +212,9 @@ function sniffMacContainer(bytes) {
  * zeroed. Dates at 91/95 are seconds since the Mac epoch, 1904-01-01.
  * The Finder flags are `f.finderFlags`, the high byte at 73 and the low byte
  * at 101 (MacBinary II). They were never written until 21 October 2026, so
- * an application came out without hasBundle (0x2000), the Finder never read
- * its BNDL, and the application and every document it owns had blank
- * icons. */
+ * an application was written without hasBundle (0x2000), its BNDL was never
+ * read by the Finder, and the icons of the application and of every
+ * document it owns were blank. */
 function crc16xmodem(bytes, start, end) {
   let crc = 0;
   for (let i = start; i < end; i++) {

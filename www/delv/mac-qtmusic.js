@@ -277,9 +277,9 @@ function qParseTune(words){
   return {events, noteRequests, tones};
 }
 /* A tune resource read: its 'musi' atom is the header, whose note requests
-   name each part's instrument, and the events follow it. Returns the two
-   as qParseTune reads them and the parts' tones, the stream's over the
-   header's. */
+   name each part's instrument, and the events follow it. Returns the two,
+   in the form of qParseTune's result, and the parts' tones, the stream's
+   over the header's. */
 function qtmaTune(data) {
   const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
   if (data.length < 8) throw new Error('Resource too short to be a QTMA tune.');
@@ -298,8 +298,9 @@ function qtmaTune(data) {
   return { hdr, seq, tones: Object.assign({}, hdr.tones, seq.tones) };
 }
 
-/* The resource fork of a QuickTime extension. A Mac file has it as a fork; a
-   Windows .qtx is a small PE image with the fork after its last section. */
+/* The resource fork of a QuickTime extension. On a Mac it is a fork of the
+   file; a Windows .qtx is a small PE image with the fork after its last
+   section. */
 function qtxResourceFork(bytes) {
   if (bytes.length > 0x40 && bytes[0] === 0x4D && bytes[1] === 0x5A) {
     const le32 = o => (bytes[o] | (bytes[o + 1] << 8) | (bytes[o + 2] << 16) | (bytes[o + 3] << 24)) >>> 0;
@@ -490,7 +491,7 @@ function qtToneInstrument(lib, tone) {
    SetSynthFeaturesByHardware (0xF08C) and SetSynthFeaturesForOffline
    (0xE2D8) both set +56 to 6 and +60 to 5, and only the debug knobs
    change them. So the output is the sum of sample times volume over
-   2^(6 + 11 - 16), half of what qtmaRender adds up, clipped at full. */
+   2^(6 + 11 - 16), half of qtmaRender's sum, clipped at full. */
 const QT_OUTPUT_GAIN = 1 / 2;
 
 /* Play a tune's events (qParseTune's: times and lengths in 1/unitsPerSecond)
@@ -670,10 +671,10 @@ function qtmaRender(events, tones, lib, opts) {
     const base = region.rate / rate;
     const msPerFrame = 1000 / rate;
 
-    /* The loop runs from loopStart up to loopEnd, not including it: the
-       sample at loopEnd is the first after the loop. Read inclusive, every
-       loop is a sample longer and its note flat by that share, 27 cents on
-       the flute's 64-sample loop. Read exclusive, all eleven of Cythera's
+    /* The samples of the loop are from loopStart up to loopEnd, not
+       including it: the sample at loopEnd is the first after the loop.
+       Read inclusive, every loop is a sample longer and its note flat by
+       that share, 27 cents on the flute's 64-sample loop. Read exclusive, all eleven of Cythera's
        tunes come within a cent of recordings of the game, where read
        inclusive four were 3 to 15 cents flat. */
     const pcm = region.pcm, loopLen = region.loopEnd - region.loopStart;
@@ -756,7 +757,7 @@ function qtmaRender(events, tones, lib, opts) {
 }
 
 /* ===========================================================================
-   A TUNE WRITTEN, and a MIDI file made into one (6 October 2026).
+   A TUNE WRITTEN, and a tune from a MIDI file (6 October 2026).
 
    The page has read QTMA tunes since it began (qParseTune, js/page-export.js)
    and never written one. This is the other direction, from Apple's
@@ -780,7 +781,7 @@ function qtmaRender(events, tones, lib, opts) {
    WHAT IS TAKEN FROM THE TUNE BEING REPLACED, since nothing here should
    hard-code Cythera's files: the sample description's flags, the
    NoteRequestInfo and the synthesizer's type and name. A part's instrument
-   name is the instrument library's when the page has it and empty
+   name is the instrument library's when the library is loaded, and empty
    otherwise; QuickTime finds an instrument by its number.
 
    WHAT A MIDI FILE BECOMES. Times go through the file's tempo map to the
@@ -791,7 +792,7 @@ function qtmaRender(events, tones, lib, opts) {
    10, 11, 64 and 91, the pitch wheel and channel pressure become QuickTime's
    (8.8 fixed; pan 1 to 2; the wheel in semitones at the range the file
    sets, two by default). Everything else is counted and left out, and the
-   count is returned so the page can show how many were left out.
+   count is returned, for the page to say how many were left out.
 
    utilities/midi_import_check.mjs checks this against the shipped tunes: each
    one's header rebuilt from what was read out of it is the shipped header
@@ -896,8 +897,8 @@ function qtmaWrite(parts, events, opts) {
 function midiRead(bytes) {
   if (fourcc(bytes, 0) !== 'MThd') throw new Error('not a MIDI file, since it does not begin with MThd');
   const format = u16be(bytes, 8), ntrk = u16be(bytes, 10), division = u16be(bytes, 12);
-  if (format > 1) throw new Error('a format ' + format + ' MIDI file, where the page reads 0 and 1');
-  if (division & 0x8000) throw new Error('a MIDI file timed in SMPTE frames, where the page reads beats');
+  if (format > 1) throw new Error('unreadable MIDI file (format ' + format + ', and only 0 and 1 are read)');
+  if (division & 0x8000) throw new Error('unreadable MIDI file (timed in SMPTE frames, and only beats are read)');
   const raw = [], tempos = [];
   let o = 8 + u32be(bytes, 4), order = 0;
   for (let t = 0; t < ntrk && o + 8 <= bytes.length; t++) {
@@ -940,7 +941,7 @@ function midiRead(bytes) {
 }
 
 /* A MIDI file as a tune. opts.like is the tune being replaced (bytes), for
-   the fields a tune has that a MIDI file has no word for; opts.name is
+   the fields of a tune with no equivalent in a MIDI file; opts.name is
    a function from an instrument number to its name, or absent;
    opts.unitsPerSecond the tune's clock. Returns { data, parts, notes,
    controllers, seconds, dropped }, dropped a count by reason. */

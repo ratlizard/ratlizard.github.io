@@ -8,17 +8,17 @@
  * mac-export.js all use what is declared here.
  *
  * These are CLASSIC scripts, deliberately -- no `type="module"`, no `import`,
- * no `export`. A module script is fetched with CORS, and a page opened from
- * `file://` has an opaque origin, so a module would fail to load off a USB
+ * no `export`. A module script is fetched with CORS, and the origin of a page
+ * opened from `file://` is opaque, so a module could not be loaded off a USB
  * stick or a download folder. A classic <script src> loads either way. Every page
  * here has to keep working when it is double-clicked rather than served, and
- * three rules follow from that:
+ * so there are three rules:
  *
  *   - declare things at top level and let them be globals,
  *   - never add `type="module"` to a <script> tag in these pages,
  *   - keep the load order in the HTML matching the dependency order above.
  *
- * utilities/verify_viewer.mjs fails the build if a module script appears.
+ * A module script in a page is a build failure in utilities/verify_viewer.mjs.
  */
 
 /* ---- a failure allowed to pass ------------------------------------------ */
@@ -28,12 +28,12 @@
  * 135 of them on 18 September 2026 -- and nothing anywhere reported it: a
  * visitor got a quieter page and no reason. quiet(e) now stands in for an
  * empty catch. The failure is kept, once per distinct message with a count and
- * the line it came from, and the Tools sheet shows them (quietFailuresHTML
- * in js/page-views.js); uncaught errors come in here too, from the listeners
- * the page installs at boot. With window.LOUD_QUIET set -- the page's
- * ?loud=1, which utilities/browser_check.mjs passes -- each is also a
- * console warning, so a headless load can count them. The harnesses leave
- * it unset and stay quiet. */
+ * the line it came from, and they are listed on the Tools sheet
+ * (quietFailuresHTML in js/page-views.js); uncaught errors come in here too,
+ * from the listeners the page installs at boot. With window.LOUD_QUIET set --
+ * the page's ?loud=1, which utilities/browser_check.mjs passes -- each is also
+ * a console warning, so a headless load can count them. In the harnesses it is
+ * unset, and they stay quiet. */
 const QUIET_FAILURES = new Map();
 function quiet(e, what) {
   const msg = (what ? what + ': ' : '') + (e && e.message ? e.message : String(e));
@@ -74,8 +74,9 @@ function fourcc(b, p) {
 function latin1(bytes) { return new TextDecoder('latin1').decode(bytes); }
 
 /* ---- Mac Roman --------------------------------------------------------- */
-/* Code points for bytes 0x80-0xFF. 0xF8FF is the Apple logo, which is in the
- * private use area and will render as a box on most systems -- that is
+/* The Unicode code point of each byte from 0x80 to 0xFF. 0xF8FF is the Apple
+ * logo, which is in the private use area and will render as a box on most
+ * systems -- that is
  * correct, there is nowhere else for it to go. */
 const MACROMAN_HIGH = [
   0xC4,0xC5,0xC7,0xC9,0xD1,0xD6,0xDC,0xE1,0xE0,0xE2,0xE4,0xE3,0xE5,0xE7,0xE9,0xE8,
@@ -127,7 +128,7 @@ function encodeMacRoman(s) {
 
 /* ---- CRC-32 ------------------------------------------------------------ */
 /* One table, used by both the ZIP writer and the PNG writer -- both use the
- * same polynomial, and each file had a copy of it. */
+ * same polynomial, and there was once a copy of it in each file. */
 const CRC32_TABLE = (() => {
   const t = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {

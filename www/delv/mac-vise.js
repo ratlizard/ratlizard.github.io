@@ -1,8 +1,8 @@
 /* mac-vise.js -- open an Installer VISE 3 archive.
    =========================================================================
 
-   Cythera shipped as one file: "Cythera Installer", an application built with
-   MindVision's Installer VISE 3.6. Its data fork is an `SVCT` archive holding
+   Cythera shipped as one file: "Cythera Installer", an Installer VISE 3.6
+   application (MindVision's). Its data fork is an `SVCT` archive holding
    the whole install tree -- the game, its data file, the Combat AI scripts,
    the documentation, the license, the InputSprocket drivers -- with both forks
    of every file. `parseViseArchive()` reads that catalog and `viseExtract()`
@@ -47,7 +47,7 @@
      to have zeros there, which is how the offsets looked like the rule for
      a day.
    - What the CRC covers. Record offset 80 is CRC-32 (the ordinary reflected
-     one, PNG's and ZIP's) over the data fork followed by the resource fork.
+     one, PNG's and ZIP's) over the data fork and then the resource fork.
      Every one of the 53 entries verifies.
 
    THE STREAM
@@ -107,7 +107,7 @@ const INFLATE_DIST_EXTRA = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11
 const INFLATE_CLEN_ORDER = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
 
 /* Build a canonical decoding table from a list of code lengths. Returns
- * {count, symbol}: count[len] is how many codes have that length, symbol[]
+ * {count, symbol}: count[len] is the number of codes of that length, symbol[]
  * the symbols in canonical order. An over-subscribed set is an error; an
  * incomplete one is allowed (a single distance code is common). */
 function inflateBuildTable(lengths, n) {
@@ -208,7 +208,7 @@ function inflateRaw(input, outputLength, storedAlign, distBits = 5) {
       const len = input[inPos] | (input[inPos + 1] << 8);
       const nlen = input[inPos + 2] | (input[inPos + 3] << 8);
       if (len !== (~nlen & 0xFFFF))
-        throw new Error('stored block length check failed at input byte ' + inPos + ', output byte ' + outPos);
+        throw new Error('bad stored block length at input byte ' + inPos + ', output byte ' + outPos);
       inPos += 4;
       if (inPos + len > input.length) throw new Error('stored block ran out');
       const take = Math.min(len, outputLength - outPos);
@@ -308,12 +308,12 @@ function looksLikeVise(bytes) {
  *                              it has one; 0/0 for a grouped file
  *   dataOffset, rsrcOffset     where each fork starts inside the decoded
  *                              stream (0 for an ungrouped file)
- *   grouped                    true when both forks come from packedOffset
+ *   grouped                    true when both forks are in the stream at packedOffset
  *   crc                        CRC-32 over data fork + resource fork
  *
- * Nothing is decompressed here; viseExtract does that on demand and caches
- * each decoded stream on the archive, so the nine files that share one
- * stream cost one inflate between them. */
+ * Nothing is decompressed here. That is in viseExtract, on demand, with
+ * each decoded stream cached on the archive, so the nine files that share
+ * one stream cost one inflate between them. */
 function parseViseArchive(bytes) {
   if (!looksLikeVise(bytes)) throw new Error('not an Installer VISE archive, since it has no SVCT signature');
   const version = u32be(bytes, 16);
@@ -379,9 +379,9 @@ function parseViseArchive(bytes) {
       requireBytes(nameLen, 'file name ' + index);
       const name = decodeMacRoman(bytes.subarray(cursor, cursor + nameLen));
       cursor += nameLen;
-      // A grouped file has an offset inside the shared stream for each
-      // fork; an ungrouped file has its resource fork in a second stream
-      // straight after the first.
+      // For a grouped file there is an offset inside the shared stream for
+      // each fork; for an ungrouped file the resource fork is in a second
+      // stream straight after the first.
       const rsrcPackedOffset = grouped || !rsrcLen ? 0 : packedOffset + packedLen;
       const rsrcPackedLen = grouped || !rsrcLen ? 0 : rsrcPackedLenDeclared;
       if (packedOffset + packedLen > bytes.length || rsrcPackedOffset + rsrcPackedLen > bytes.length)
@@ -454,21 +454,21 @@ function viseExtract(archive, entry) {
 /* Is this file an installer? Accepts the SVCT fork bare, inside any
  * container mac-containers.js opens -- Bryce Schroeder's Cythera.bin is a
  * MacBinary of the installer application, type APPL creator VIS3 -- or
- * inside a StuffIt archive that stored it (mac-stuffit.js), which is how
- * archive.org and old.mac.gdn mirror it and how Ambrosia's
- * Cythera_1.0.4_Installer.sit contains it. A StuffIt archive can hold
- * several: archive.org's "Cythera installers.sit" has 1.0.1 through 1.0.4
- * side by side. Returns
+ * inside a StuffIt archive (mac-stuffit.js), which is how archive.org and
+ * old.mac.gdn mirror it, and how it is in Ambrosia's
+ * Cythera_1.0.4_Installer.sit. There can be several in a StuffIt archive:
+ * archive.org's "Cythera installers.sit" has 1.0.1 through 1.0.4 side by
+ * side. Returns
  *
  *   { container, archive, installers: [{ name, path, dataLen }], picked }
  *
  * for the installer chosen -- `pick`, by name, or else the newest by name
  * order (1.0.4 sorts after 1.0.3) -- and the list of every installer found,
- * so a page can offer the others. Null for a file that is not an installer
- * at all, a container included, so extractDelverArchive can go on to treat
- * it as the archive itself. Throws when the bytes claim to be an installer
- * and its catalog cannot be read, and when a StuffIt archive contains one the
- * page cannot extract. */
+ * for a page to offer the others. Null for a file that is not an installer
+ * at all, a container included, and then in extractDelverArchive it is
+ * treated as the archive itself. Throws when the bytes claim to be an
+ * installer and its catalog cannot be read, and when an installer in a
+ * StuffIt archive cannot be extracted. */
 function sniffViseInstaller(bytes, pick) {
   if (!bytes || !bytes.length) return null;
   if (looksLikeVise(bytes)) {
