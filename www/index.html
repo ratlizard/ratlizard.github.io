@@ -470,12 +470,12 @@ const MAC_EPOCH_OFFSET = 2082844800;
 // any larger size, its windows free to move. Its title art has a frame 16
 // pixels wide on each side, outside the 640, so art and frame together are
 // 672 wide (measured on 16 December 2026). At 640 the frame's left and right
-// edges were just off the screen. So: portrait is 720 wide, the frame and 24
-// pixels of the desktop beyond it at each side (the maintainer's width, after
-// 688 still showed the frame cut on his phone), and fills the height;
-// landscape is 480 high and fills the width but is never narrower than 720;
-// and the canvas then covers the stage at the device's aspect. ?w=&h=
-// overrides.
+// edges were just off the screen. So: portrait is 672 wide, the art and its
+// frame exactly, and fills the height; landscape is 480 high and fills the
+// width but is never narrower than 672; and the canvas then covers the stage
+// at the device's aspect. ?w=&h= overrides. The maintainer tried 688 and 720
+// on 16 December, when the frame looked cut on his phone, and chose 672 again
+// on 17 December, once the cut turned out to be a zoomed-in view.
 // The space is measured rather than estimated: the page is a column of the
 // bar and the stage, so the game's height is the page's height minus the
 // bar's, minus whatever padding the stage leaves at its edges for the camera
@@ -485,7 +485,7 @@ const MAC_EPOCH_OFFSET = 2082844800;
 // it: taking the stage's box instead of this arithmetic looks tidier and
 // is wrong, since at boot the log is still showing and the game is then laid
 // out for a stage 79 px shorter than the one it ends up in.
-const FRAMED_WIDTH = 720;
+const FRAMED_WIDTH = 672;
 function chooseScreen() {
   const q = new URLSearchParams(location.search);
   if (q.get('w') && q.get('h')) return [Math.max(640, +q.get('w')), Math.max(480, +q.get('h'))];
