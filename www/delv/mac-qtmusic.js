@@ -895,7 +895,7 @@ function qtmaWrite(parts, events, opts) {
    through the file's tempo map. Formats 0 and 1; a file in SMPTE time
    is rejected by name. */
 function midiRead(bytes) {
-  if (fourcc(bytes, 0) !== 'MThd') throw new Error('not a MIDI file, since it does not begin with MThd');
+  if (fourcc(bytes, 0) !== 'MThd') throw new Error('not a MIDI file (no MThd at the start)');
   const format = u16be(bytes, 8), ntrk = u16be(bytes, 10), division = u16be(bytes, 12);
   if (format > 1) throw new Error('unreadable MIDI file (format ' + format + ', and only 0 and 1 are read)');
   if (division & 0x8000) throw new Error('unreadable MIDI file (timed in SMPTE frames, and only beats are read)');

@@ -101,15 +101,15 @@ function dclExplode(input, outputLength) {
       if (len === 519) break;                     // the end code
       const lowBits = len === 2 ? 2 : dictBits;
       const dist = (decode(DCL_TABLES.dist) << lowBits) + bits(lowBits) + 1;
-      if (dist > o) throw new Error('a DCL match reaches before the start of the file');
-      if (o + len > outputLength) throw new Error('DCL stream runs past the ' + outputLength + ' bytes it should make');
+      if (dist > o) throw new Error('bad DCL match (before the start of the file)');
+      if (o + len > outputLength) throw new Error('bad DCL stream (longer than its ' + outputLength + ' bytes)');
       for (let k = 0; k < len; k++, o++) out[o] = out[o - dist];
     } else {
-      if (o >= outputLength) throw new Error('DCL stream runs past the ' + outputLength + ' bytes it should make');
+      if (o >= outputLength) throw new Error('bad DCL stream (longer than its ' + outputLength + ' bytes)');
       out[o++] = bits(8);
     }
   }
-  if (o !== outputLength) throw new Error('DCL stream made ' + o + ' bytes, not the ' + outputLength + ' it should make');
+  if (o !== outputLength) throw new Error('bad DCL stream (' + o + ' bytes, not ' + outputLength + ')');
   return out;
 }
 
@@ -129,7 +129,7 @@ function parseInstallShield3(bytes) {
   const dirNames = [];
   let p = dirOff;
   for (let i = 0; i < dirs; i++) {
-    if (p + 6 > bytes.length) throw new Error('the directory table runs past the end of the archive');
+    if (p + 6 > bytes.length) throw new Error('the directory table is past the end of the archive');
     const n = isU16(bytes, p + 4);
     dirNames.push(decodeMacRoman(bytes.subarray(p + 6, p + 6 + n)).replace(/\\/g, '/'));
     p += isU16(bytes, p + 2);
@@ -137,13 +137,13 @@ function parseInstallShield3(bytes) {
   const entries = [];
   p = fileOff;
   for (let i = 0; i < files; i++) {
-    if (p + 30 > bytes.length) throw new Error('the file table runs past the end of the archive');
+    if (p + 30 > bytes.length) throw new Error('the file table is past the end of the archive');
     const dir = dirNames[isU16(bytes, p + 1)] || '';
     const n = bytes[p + 29];
     const name = decodeMacRoman(bytes.subarray(p + 30, p + 30 + n));
     const e = { path: dir ? dir + '/' + name : name, len: isU32(bytes, p + 3),
                 packedLen: isU32(bytes, p + 7), offset: isU32(bytes, p + 11) };
-    if (e.offset + e.packedLen > bytes.length) throw new Error('"' + e.path + '" runs past the end of the archive');
+    if (e.offset + e.packedLen > bytes.length) throw new Error('"' + e.path + '" is past the end of the archive');
     entries.push(e);
     const step = isU16(bytes, p + 23);
     if (!step) throw new Error('a file entry of length 0');

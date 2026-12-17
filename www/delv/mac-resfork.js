@@ -27,9 +27,9 @@ function resourceAttrNames(a) {
 function openResourceFork(bytes) {
   const inRange = (off, len, what) => {
     if (!(off >= 0) || off + len > bytes.length)
-      throw new Error(`${what} runs past the end of the fork (offset ${off}, ${len} bytes, file is ${bytes.length})`);
+      throw new Error(`${what} is past the end of the fork (offset ${off}, ${len} bytes, file is ${bytes.length})`);
   };
-  if (bytes.length < 286) throw new Error('too small to be a resource fork (header + map need 286 bytes)');
+  if (bytes.length < 286) throw new Error('too small to be a resource fork (the header and map are at least 286 bytes)');
 
   const dataOff = u32be(bytes, 0);
   const mapOff = u32be(bytes, 4);

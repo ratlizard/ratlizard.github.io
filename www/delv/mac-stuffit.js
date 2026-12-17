@@ -230,7 +230,7 @@ function stuffItFork(bytes, entry, which) {
   const packedLen = which === 'data' ? entry.dataPackedLen : entry.rsrcPackedLen;
   const offset = which === 'data' ? entry.dataOffset : entry.rsrcOffset;
   if (entry.encrypted) throw new Error('"' + entry.name + '" is encrypted');
-  if (offset + packedLen > bytes.length) throw new Error('"' + entry.name + '" runs past the end of the archive');
+  if (offset + packedLen > bytes.length) throw new Error('"' + entry.name + '" is past the end of the archive');
   if (method === 0) {
     // A stored fork's packed length IS its length. When it is not, the entry
     // is marked stored and is not, and handing back the first `len` bytes would
@@ -252,8 +252,8 @@ function stuffItFork(bytes, entry, which) {
                       ' bytes where the catalog has ' + len);
     return out;
   }
-  throw new Error('"' + entry.name + '" ' + which + ' fork is compressed with StuffIt method ' + method +
-                  ' (' + (SIT_METHOD_NAMES[method] || 'unknown') + '), which this page does not decompress');
+  throw new Error('"' + entry.name + '" ' + which + ' fork: StuffIt method ' + method +
+                  ' (' + (SIT_METHOD_NAMES[method] || 'unknown') + '), unreadable here');
 }
 
 /* ---- StuffIt method 13, LZ77 + Huffman ------------------------------------
@@ -580,7 +580,7 @@ function arsenicDecompress(packed, outLen) {
   let written = 0;
   const header = arsModel(0, 2, 1, 256);
   if (dec.bitString(header, 8) !== 0x41 || dec.bitString(header, 8) !== 0x73)
-    throw new Error('that is not an Arsenic stream, since it does not begin with "As"');
+    throw new Error('not an Arsenic stream (no "As" at the start)');
   const blockBits = dec.bitString(header, 4) + 9;
 
   const selector = arsModel(0, 11, 8, 1024);
