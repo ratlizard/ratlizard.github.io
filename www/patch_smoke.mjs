@@ -43,12 +43,12 @@ const fail = (what, why) => { failures++; console.error(`FAIL ${what}: ${why}`);
 const ok = (what, detail) => console.log(`  ok   ${what}${detail ? '  — ' + detail : ''}`);
 
 // ---- 1. the vendored scripts, loaded as the page loads them ----------------
-const ORDER = ['mac-bytes.js', 'mac-containers.js', 'mac-stuffit.js', 'delv-archive.js'];
+const ORDER = ['mac-bytes.js', 'mac-resfork.js', 'mac-containers.js', 'mac-stuffit.js', 'delv-archive.js'];
 const html = readFileSync(join(here, 'index.html'), 'utf8');
 const tagged = [...html.matchAll(/<script src="delv\/([^"]+)"><\/script>/g)].map(m => m[1]);
 if (tagged.join(',') !== ORDER.join(','))
-  fail('script tags', `the page loads ${JSON.stringify(tagged)}, this check expects ${JSON.stringify(ORDER)}`);
-else ok('the page loads the four vendored files in order', tagged.join(', '));
+  fail('script tags', `the page's scripts from delv/ are ${JSON.stringify(tagged)}, where the expected list is ${JSON.stringify(ORDER)}`);
+else ok('the five vendored files are in the page, in order', tagged.join(', '));
 
 const ctx = vm.createContext({ console, TextDecoder, TextEncoder });
 for (const name of ORDER) {

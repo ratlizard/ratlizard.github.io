@@ -2277,10 +2277,23 @@ function buildNewGameSave(arc, o) {
      never hears it. */
   // `things` is [{ type, d3 }], each a thing the hero carries: first byte
   // 0x10, as the amulet the king gives is in a save written after he has.
+  // A thing may also give its `flags`, `aspect`, `rotated`, `storeref` and
+  // `tail`, in the same form as in any other record (Play as, 9 December
+  // 2026: copies of the things a character has, 0x18 for one worn), and
+  // `inside`, the index in `things` of the thing it is in, which comes
+  // before it. Its holder is then that thing's record, 0x100 plus its index
+  // in this list, the same form as in parseDelverPropList for a thing inside
+  // another.
   if ((o.skills && o.skills.length) || (o.things && o.things.length)) {
     const recs = parseDelverPropList(list);
     for (const k of o.skills || []) recs.push({ flags: o.skillFlags, x: 0, y: 1, aspect: k.aspect & 0x1F, rotated: 0, proptype: k.type, d3: 0, storeref: 0, tail: '000000000000' });
-    for (const k of o.things || []) recs.push({ flags: 0x10, x: 0, y: 1, aspect: 0, rotated: 0, proptype: k.type, d3: k.d3 & 0xFFFF, storeref: 0, tail: '000000000000' });
+    const placed = [];
+    for (const k of o.things || []) {
+      const holder = k.inside !== undefined ? 0x100 + placed[k.inside] : 1;
+      recs.push({ flags: k.flags !== undefined ? k.flags : 0x10, x: holder >> 12, y: holder & 0xFFF, aspect: (k.aspect || 0) & 0x1F, rotated: k.rotated || 0,
+                  proptype: k.type, d3: k.d3 & 0xFFFF, storeref: k.storeref || 0, tail: k.tail || '000000000000' });
+      placed.push(recs.length - 1);
+    }
     list = writeDelverPropList(recs);
   }
   // `charFlags` is [{ index, flag }]: a character flag under 8 is a bit of
