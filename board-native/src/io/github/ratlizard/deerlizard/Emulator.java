@@ -148,7 +148,7 @@ final class Emulator extends Thread {
     /** Ms after the last sound the game made before a black screen runs unpaced again. */
     static final long HEARD = 1000;
     /** The least ms between two renders of the screen. */
-    static final long FRAME_MS = 32;
+    static final long FRAME_MS = 16;
     long heardAt = -HEARD;   // when the game last made a sound
     long written;            // frames written to the track
 
@@ -224,10 +224,14 @@ final class Emulator extends Thread {
                 int put = track.write(audio, from, n - from, AudioTrack.WRITE_NON_BLOCKING);
                 if (put > 0) written += put;
             }
-            // Rendering a 1920x1080 screen takes about 4 ms of this thread,
+            // Rendering a 1920x1080 screen took about 4 ms of this thread,
             // which at 60 a second was a quarter of each second taken from
-            // the game (28 October 2026). The game draws at 10 to 20 frames
-            // a second, so the screen is rendered at most every FRAME_MS.
+            // the game (28 October 2026), so the screen was rendered at most
+            // every 32 ms. At 1280x720 a render takes about 1.3 ms (30 of
+            // them in 32 to 54 ms of a second, the Board's log of 18
+            // December 2026), and at 30 a second every other tick of the
+            // game's 60 was never shown, which the maintainer saw as
+            // choppy. The screen is now rendered at most every FRAME_MS.
             if (drawn && now - lastPresent >= FRAME_MS) {
                 lastPresent = now;
                 long d0 = SystemClock.uptimeMillis();
