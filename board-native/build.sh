@@ -30,6 +30,17 @@
 #          computer (Remote.java)
 #   CPU    ppc (default), the PowerPC program on the fork's interpreter, or
 #          68k, the 68K program with the fork's JIT (JIT=0: without it)
+#   MODEL  the piece set's model, Chop Chop (default
+#          ~/e-z-g-cythera/board/chop_chop_v1.4.0.tflite, from the maintainer's
+#          Board downloads of 2 December 2026); its file name is
+#          PieceStick.MODEL
+#   ID, LABEL  a second app beside the first, for a mod: ID is added to the
+#          package name (io.github.ratlizard.deerlizard.ID), so its saves are
+#          separate, LABEL is its name in the Board's list, and the APK is
+#          .cache/deerlizard-ID.apk
+#   DATA   a folder with the mod's "Cythera Data.data", and "Cythera
+#          Data.rsrc" if the mod changes that fork too, in place of the
+#          archive's (swap_program.py); needs APP
 #   KEYSTORE  the signing key; an installed app is updated only with the key
 #          it was signed with (default ~/e-z-g-cythera/board/deerlizard.keystore,
 #          outside the repository so that it survives the removal of a front,
@@ -48,6 +59,11 @@ AAR=${AAR:-$HOME/e-z-g-disassembly/reference/carmen-time/board/aar}
 cache="$here/.cache"
 mkdir -p "$cache"
 KEYSTORE=${KEYSTORE:-$HOME/e-z-g-cythera/board/deerlizard.keystore}
+MODEL=${MODEL:-$HOME/e-z-g-cythera/board/chop_chop_v1.4.0.tflite}
+DATA=${DATA-}
+[ -z "$DATA" ] || [ -n "$APP" ] || { echo "build.sh: DATA needs APP" >&2; exit 1; }
+ID=${ID-}
+apk=deerlizard${ID:+-$ID}.apk
 
 TC="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin"
 NDK="$HOME/Library/Android/sdk/ndk/android-ndk-r27c/toolchains/llvm/prebuilt/darwin-x86_64"
@@ -85,11 +101,11 @@ if [ -n "$APP" ]; then
   # place of the program's (swap_program.py); load_game reads either.
   (cd "$repo/cythera-web" && PATH="$TC/bin:$PATH" CARGO_TARGET_DIR="$target" CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-4} \
     "$TC/bin/cargo" run -q --release --example pack_game -- "$GAME" "$work/game.kpk")
-  python3 "$here/swap_program.py" "$work/game.kpk" "$APP" "$work/assets/game.sit"
+  python3 "$here/swap_program.py" "$work/game.kpk" "$APP" "$work/assets/game.sit" $DATA
 else
   cp -L "$GAME" "$work/assets/game.sit"
 fi
-cp "$AAR/../models/chop_chop_v1.3.0.tflite" "$work/assets/"   # PieceStick.java
+cp "$MODEL" "$work/assets/"   # PieceStick.java
 # The chef's dial draws the program's cursors (Rings.java, cursors.py); with
 # APP= it has no program's resource fork to take them from, and writes words.
 if [ -n "$APP" ]; then
@@ -106,11 +122,18 @@ if [ -n "${SEED-}" ]; then
 fi
 echo "$CPU" > "$work/assets/cpu"   # Emulator.boot: which program to run
 [ -z "${REMOTE-}" ] || { echo "$REMOTE" > "$work/assets/remote"; echo "build.sh: a test build, with commands on port $REMOTE"; }
-"$BT/aapt2" link -o "$work/base.apk" --manifest "$here/AndroidManifest.xml" -I "$JAR" -A "$work/assets" -0 sit -0 wav
+# A mod's app: a separate package name, and the mod's name in the Board's list.
+manifest="$here/AndroidManifest.xml"; rename=
+if [ -n "$ID" ]; then
+  manifest="$work/AndroidManifest.xml"
+  sed "s|android:label=\"[^\"]*\"|android:label=\"${LABEL:-Cythera ($ID)}\"|" "$here/AndroidManifest.xml" > "$manifest"
+  rename="io.github.ratlizard.deerlizard.$ID"
+fi
+"$BT/aapt2" link -o "$work/base.apk" --manifest "$manifest" ${rename:+--rename-manifest-package "$rename"} -I "$JAR" -A "$work/assets" -0 sit -0 wav
 cp "$AAR/jni/arm64-v8a/libboard.so" "$AAR/jni/arm64-v8a/libtensorflowlite.so" "$work/stage/lib/arm64-v8a/"
 cp "$work/dex/classes.dex" "$work/stage/"
 (cd "$work/stage" && zip -q -r "$work/base.apk" classes.dex lib)
 "$BT/zipalign" -f -p 4 "$work/base.apk" "$work/aligned.apk"
 [ -f "$KEYSTORE" ] || "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$KEYSTORE" -storepass android -keypass android -alias debug -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Deerlizard Debug" >/dev/null 2>&1
-"$BT/apksigner" sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android --out "$cache/deerlizard.apk" "$work/aligned.apk"
-ls -l "$cache/deerlizard.apk"
+"$BT/apksigner" sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android --out "$cache/$apk" "$work/aligned.apk"
+ls -l "$cache/$apk"

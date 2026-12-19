@@ -71,7 +71,7 @@ import co.harrishill.board.touch.tracking.TrackerParameters;
  */
 final class PieceStick implements RawDataGlyphDetector.ContactEventWriter {
     static final String TAG = MainActivity.TAG;
-    static final String MODEL = "chop_chop_v1.3.0.tflite";
+    static final String MODEL = "chop_chop_v1.4.0.tflite";
     static final int MILL = 3, CHEF = 5;
     /** A piece's base, in display pixels from its centre, when the detector's box gives nothing sensible. */
     static final float BASE = 110;

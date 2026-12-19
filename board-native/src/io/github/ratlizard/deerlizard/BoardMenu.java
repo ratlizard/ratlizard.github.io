@@ -60,7 +60,9 @@ final class BoardMenu {
      */
     static void setContext() {
         String[] none = new String[0];
-        BoardNativePlugin.setPauseContext(activity.getPackageName(), "Cythera", false,
+        // The app's name in the Board's list, which is a mod's name in a mod's app (build.sh's LABEL).
+        String title = String.valueOf(activity.getApplicationInfo().loadLabel(activity.getPackageManager()));
+        BoardNativePlugin.setPauseContext(activity.getPackageName(), title, false,
             new String[] { "undither" }, new String[] { "Undither" }, new String[] { "" }, none, none, new int[0]);
     }
 
