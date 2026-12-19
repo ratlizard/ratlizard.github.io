@@ -34,12 +34,14 @@ final class Emulator extends Thread {
     volatile boolean stopping;
     final Saves saves;
     final String mod;   // Mods: the mode this run boots
+    boolean onward;     // click Onward on the start screen once it is up (MainActivity.setMode)
 
-    Emulator(Context context, int width, int height, String mod) {
+    Emulator(Context context, int width, int height, String mod, boolean onward) {
         this.context = context;
         this.width = width;
         this.height = height;
         this.mod = mod;
+        this.onward = onward;
         this.saves = new Saves(context);
         setName("emulator");
     }
@@ -146,6 +148,35 @@ final class Emulator extends Thread {
             slowSaid++;
             Log.i(TAG, "slow: " + steps + " instructions took " + ms + " ms at tick " + tick + " (" + where + ")");
         }
+    }
+
+    /*
+     * After a change of mode the game is booted again, and the character just
+     * saved is opened with the start screen's Onward button, which opens the
+     * character the game's preferences name ('Pref' CurPlayer, written when
+     * a character is opened, made or saved). The start screen is 640 by 480
+     * in the middle of the game's screen, and Onward is 80 left of the
+     * middle and 122 above it (the Board's screenshot of 18 December 2026,
+     * 1280x720). The screen is up by tick 900 of a new run on the desktop
+     * (tools/drive-scripts/powerpc/newgame.ticks.txt); the click waits for
+     * that tick and for the screen to have been lit for LIT_TICKS more, past
+     * its fade from black, and is given up at GIVE_UP.
+     */
+    static final int ONWARD_TICK = 900, LIT_TICKS = 120, GIVE_UP = 4000;
+    int litFrom = -1;
+    long onwardUpAt;   // when the button is let go, 250 ms after the press, as Remote's click
+    void clickOnward(int lit, long now) {
+        int tick = Native.tick();
+        if (tick > GIVE_UP) { onward = false; Log.w(TAG, "[mods] Onward not clicked by tick " + tick); return; }
+        if (tick < ONWARD_TICK || lit < 500) { litFrom = -1; return; }
+        if (litFrom < 0) litFrom = tick;
+        if (tick - litFrom < LIT_TICKS) return;
+        onward = false;
+        int v = height / 2 - 122, h = width / 2 - 80;
+        Native.mouseMove(v, h);
+        Native.mouseDown(v, h);
+        onwardUpAt = now + 250;
+        Log.i(TAG, "[mods] Onward clicked at tick " + tick);
     }
 
     /** Ms after the last sound the game made before a black screen runs unpaced again. */
@@ -266,6 +297,11 @@ final class Emulator extends Thread {
                     blackSince != 0 ? ", black" : catchingUp > 0 ? ", catching up" : "");
                 Log.i(TAG, "stat: " + status);
                 insWindow = 0; frames = 0; guestMsWindow = 0; drawMsWindow = 0; winT = now;
+            }
+            if (onward) clickOnward(lit, now);
+            if (onwardUpAt > 0 && now >= onwardUpAt) {
+                onwardUpAt = 0;
+                Native.mouseUp(height / 2 - 122, width / 2 - 80);
             }
             if (now - lastScan >= 2000) { lastScan = now; saves.scan(); }
             long spare = 16 - (SystemClock.uptimeMillis() - now);

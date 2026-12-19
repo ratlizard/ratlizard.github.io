@@ -22,6 +22,10 @@ final class Saves {
     static final String TAG = MainActivity.TAG;
     final Context context;
     final File dir;
+    /** A character's file type, 'DelP'. */
+    static final int CHARACTER = 0x44656C50;
+    /** When a character's file was last written, in uptime ms (MainActivity.setMode). */
+    volatile long characterSavedAt;
 
     Saves(Context context) {
         this.context = context;
@@ -114,6 +118,7 @@ final class Saves {
         }
         if (!tmp.renameTo(out)) { Log.w(TAG, "save " + path + " not renamed"); return false; }
         Log.i(TAG, "saved " + path + " (" + data.length + " + " + rsrc.length + " bytes)");
+        if (info[0] == CHARACTER) characterSavedAt = android.os.SystemClock.uptimeMillis();
         return true;
     }
 }

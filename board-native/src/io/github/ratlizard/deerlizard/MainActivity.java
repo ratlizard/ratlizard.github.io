@@ -38,6 +38,7 @@ public class MainActivity extends Activity {
     volatile Emulator emulator;   // a new one each time the mode changes
     SurfaceView view;
     Rings rings;   // drawn over the game while the spice mill or the chef is down
+    Keys keys;     // the keyboard drawer, opened from the pause screen
     SharedPreferences settings;
 
     @Override
@@ -55,14 +56,15 @@ public class MainActivity extends Activity {
         int h = Math.min(HEIGHT, dh) & ~1;
         int w = Math.max(640, Math.round(dw * (float) h / dh)) & ~1;
         settings = getSharedPreferences("deerlizard", MODE_PRIVATE);
-        emulator = new Emulator(this, w, h, mode());
+        emulator = new Emulator(this, w, h, mode(), false);
         Native.setUndither(undither());
         view = new SurfaceView(this);
         rings = new Rings(this);
         android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
         frame.addView(view);
         frame.addView(rings);
-        frame.addView(new Keys(this));
+        keys = new Keys(this);
+        frame.addView(keys);
         setContentView(frame);
         hideSystemBars();
         view.getHolder().addCallback(new SurfaceHolder.Callback() {
@@ -84,12 +86,21 @@ public class MainActivity extends Activity {
     String mode() { return settings.getString("mode", Mods.PLAIN); }
 
     /**
-     * Another mode: the running game writes its changed files and stops, and
-     * the game boots again in the mode chosen, in the same window. The
-     * module's state belongs to the thread that runs it (Native), so the new
-     * run starts from nothing on a new thread.
+     * Another mode, at the same point in the game. The game is saved first,
+     * as Cmd-S saves it, and once the character's file is written the
+     * running game writes its changed files and stops, the game boots again
+     * in the mode chosen, in the same window, and the start screen's Onward
+     * opens the character again (Emulator.clickOnward). The module's state
+     * belongs to the thread that runs it (Native), so the new run starts
+     * from nothing on a new thread. Where the game cannot save, as on the
+     * start screen or in a conversation, no file is written within SAVE_WAIT
+     * ms; the mode is then left as it was, and a second press of the same
+     * mode within AGAIN ms switches without saving.
      */
+    static final long SAVE_WAIT = 6000, AGAIN = 15000;
     volatile boolean switching;   // a mode change under way; a press during it is ignored
+    String unsavedId;             // the mode whose press found nothing saved, and when
+    long unsavedAt;
     synchronized void setMode(String id) {
         String label = Mods.label(this, id);
         if (switching) return;
@@ -97,15 +108,37 @@ public class MainActivity extends Activity {
             toast(label + " is on");
             return;
         }
+        long pressed = SystemClock.uptimeMillis();
+        boolean anyway = id.equals(unsavedId) && pressed - unsavedAt < AGAIN;
+        unsavedId = null;
         switching = true;
-        settings.edit().putString("mode", id).apply();
-        toast(label);
-        Events.note("[menu] mode " + id);
+        Events.note("[menu] mode " + id + (anyway ? " without saving" : ""));
         new Thread(() -> {
             Emulator old = emulator;
+            boolean saved = false;
+            if (!anyway) {
+                toast("Saving");
+                long before = old.saves.characterSavedAt;
+                old.post(() -> { Native.keyDown(55, 0); Native.keyDown(1, 's'); });
+                SystemClock.sleep(120);
+                old.post(() -> { Native.keyUp(1, 's'); Native.keyUp(55, 0); });
+                for (long t = 0; t < SAVE_WAIT && !saved; t += 100) {
+                    SystemClock.sleep(100);
+                    saved = old.saves.characterSavedAt > before;
+                }
+                if (!saved) {
+                    synchronized (this) { unsavedId = id; unsavedAt = SystemClock.uptimeMillis(); }
+                    toast("Not saved here. Press " + label + " again to switch without saving");
+                    Log.i(TAG, "[mods] " + id + ": nothing saved");
+                    switching = false;
+                    return;
+                }
+            }
+            settings.edit().putString("mode", id).apply();
+            toast(label);
             old.stopping = true;
             try { old.join(5000); } catch (InterruptedException ignored) { }
-            Emulator next = new Emulator(this, old.width, old.height, id);
+            Emulator next = new Emulator(this, old.width, old.height, id, saved);
             next.setSurface(old.surface);
             emulator = next;
             next.start();

@@ -51,8 +51,9 @@ final class BoardMenu {
     }
 
     /**
-     * The pause screen's buttons of the app's: Undither, which turns the
-     * filter on and off, and the modes. The arrays are the buttons' ids, texts and icons, set
+     * The pause screen's buttons of the app's: Keyboard, which opens and
+     * closes the keyboard drawer (Keys), Undither, which turns the filter on
+     * and off, and the modes. The arrays are the buttons' ids, texts and icons, set
      * once, as the SheepShaver apps' Keyboard and Cheats buttons are
      * (e-z-g-disassembly, tools/sheepshaver-board/BoardMenu.java). The first
      * build named the button "Undither: On" or "Undither: Off" and set the
@@ -66,12 +67,14 @@ final class BoardMenu {
         // Then one button for each mode (Mods), named for the mode; each
         // name stays as set, since a second context stopped the presses.
         String[][] modes = Mods.list(activity);
-        String[] ids = new String[modes.length + 1], texts = new String[modes.length + 1], icons = new String[modes.length + 1];
-        ids[0] = "undither"; texts[0] = "Undither"; icons[0] = "";
+        int n = modes.length + 2;
+        String[] ids = new String[n], texts = new String[n], icons = new String[n];
+        ids[0] = "keyboard"; texts[0] = "Keyboard"; icons[0] = "";
+        ids[1] = "undither"; texts[1] = "Undither"; icons[1] = "";
         for (int i = 0; i < modes.length; i++) {
-            ids[i + 1] = "mode:" + modes[i][0];
-            texts[i + 1] = modes[i][1];
-            icons[i + 1] = "";
+            ids[i + 2] = "mode:" + modes[i][0];
+            texts[i + 2] = modes[i][1];
+            icons[i + 2] = "";
         }
         BoardNativePlugin.setPauseContext(activity.getPackageName(), title, false, ids, texts, icons, none, none, new int[0]);
     }
@@ -84,6 +87,10 @@ final class BoardMenu {
         String action = PauseResultCallbackImpl.getActionType();
         Log.i(TAG, "[menu] pause screen: " + action);
         String button = PauseResultCallbackImpl.getCustomButtonId();
+        if ("CUSTOM_ACTION".equals(action) && "keyboard".equals(button) && activity != null) {
+            activity.keys.toggle();
+            return;
+        }
         if ("CUSTOM_ACTION".equals(action) && "undither".equals(button) && activity != null) {
             activity.setUndither(!activity.undither());
             return;

@@ -61,6 +61,7 @@ final class Remote extends Thread {
                 case "events": return Events.all();
                 case "undither": activity.runOnUiThread(() -> activity.setUndither(w[1].equals("on"))); return "ok";
                 case "indices": Native.setUnditherIndices(w[1].equals("on")); return "ok";
+                case "mode": activity.setMode(w[1]); return "ok";   // as the pause screen's mode buttons
                 case "zoom": {
                     final float z = Float.parseFloat(w[1]), u = Float.parseFloat(w[2]), v = Float.parseFloat(w[3]);
                     activity.runOnUiThread(() -> {

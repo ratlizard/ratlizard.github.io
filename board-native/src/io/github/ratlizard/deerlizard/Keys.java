@@ -19,7 +19,10 @@ import android.view.View;
  * 860 of the 1080 (work/deerlog/s10.png, 12 November 2026), so the drawer
  * fills that space and covers the message and party bars while it is open.
  *
- * A tab above that space opens and closes it. The drawer also opens by itself
+ * The pause screen's Keyboard button opens and closes it (BoardMenu), and a
+ * tab above the open drawer closes it. Until 19 December 2026 the tab stood
+ * there with the drawer closed too, which the maintainer found too much in
+ * the way. The drawer also opens by itself
  * when the game makes a text field active, and closes when the field goes,
  * unless it was opened from the tab: the fork reports the field
  * (Native.textActive, the fork's text_focus), and the drawer asks every
@@ -168,13 +171,18 @@ final class Keys extends View {
         return null;
     }
 
+    /** Opens or closes the drawer; from the pause screen (BoardMenu). Any thread. */
+    void toggle() {
+        ui.post(() -> { open = !open; openedByField = false; Events.note("[keys] " + (open ? "open" : "hidden")); invalidate(); });
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
+        if (!open) return;
         tabRect(r);
         canvas.drawRoundRect(r, 10, 10, back);
         text.setColor(0xFFF0EDE4);
-        canvas.drawText(open ? "Hide" : "Keyboard", r.centerX(), r.centerY() - (text.ascent() + text.descent()) / 2, text);
-        if (!open) return;
+        canvas.drawText("Hide", r.centerX(), r.centerY() - (text.ascent() + text.descent()) / 2, text);
         canvas.drawRect(left(), top(), right(), getHeight(), back);
         layout(canvas, 0, 0);
     }
@@ -183,9 +191,10 @@ final class Keys extends View {
     public boolean onTouchEvent(MotionEvent e) {
         float x = e.getX(), y = e.getY();
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            if (!open) return false;
             tabRect(r);
-            if (r.contains(x, y)) { open = !open; openedByField = false; Events.note("[keys] " + (open ? "open" : "hidden")); invalidate(); return true; }
-            if (!open || y < top() || x < left() || x > right()) return false;
+            if (r.contains(x, y)) { open = false; openedByField = false; Events.note("[keys] hidden"); invalidate(); return true; }
+            if (y < top() || x < left() || x > right()) return false;
             Key k = layout(null, x, y);
             if (k != null) press(k);
             return true;
