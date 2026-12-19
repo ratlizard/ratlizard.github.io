@@ -169,11 +169,15 @@ final class Emulator extends Thread {
      * (tools/drive-scripts/powerpc/newgame.ticks.txt), and for the screen to
      * have been lit for LIT_TICKS more, past its fade from black; Native.lit
      * reads it without drawing it. After the click the ticks are the usual
-     * length, and the game is shown REVEAL_TICKS later, when the character
-     * has loaded (about 4 seconds after the click on the Board). Past
-     * HIDDEN_MS the game is shown wherever it is.
+     * length. The start screen fades to black and the game's screen is drawn,
+     * and the game is shown once the screen has been dark (lit below 50) and
+     * then lit again (500 or more) for SHOWN_TICKS. Shown 300 ticks after the
+     * click, the start screen was still fading (the maintainer, 19 December
+     * 2026). With no dark screen by REVEAL_TICKS after the click it is shown
+     * then, and past HIDDEN_MS it is shown wherever it is.
      */
-    static final int ONWARD_TICK = 900, LIT_TICKS = 120, FAST_IPT = 50_000, REVEAL_TICKS = 300;
+    static final int ONWARD_TICK = 900, LIT_TICKS = 120, FAST_IPT = 50_000, SHOWN_TICKS = 60, REVEAL_TICKS = 900;
+    boolean wentDark;
     static final long HIDDEN_MS = 30_000;
     boolean hidden;
     long hiddenSince, litAt;
@@ -193,6 +197,7 @@ final class Emulator extends Thread {
             else if (tick - litFrom >= LIT_TICKS) {
                 onward = false;
                 clickTick = tick;
+                litFrom = -1;
                 Native.setInstructionsPerTick(iptDefault);
                 int v = height / 2 - 122, h = width / 2 - 80;
                 Native.mouseMove(v, h);
@@ -201,12 +206,20 @@ final class Emulator extends Thread {
                 Log.i(TAG, "[mods] Onward clicked at tick " + tick + ", " + (now - hiddenSince) + " ms after the boot");
             }
         }
-        boolean loaded = clickTick >= 0 && tick >= clickTick + REVEAL_TICKS && onwardUpAt == 0;
+        boolean loaded = false;
+        if (clickTick >= 0 && onwardUpAt == 0 && now - litAt >= 50) {
+            litAt = now;
+            int lit = Native.lit();
+            if (lit < 50) { wentDark = true; litFrom = -1; }
+            else if (!wentDark || lit < 500) litFrom = -1;
+            else if (litFrom < 0) litFrom = tick;
+            loaded = (wentDark && litFrom >= 0 && tick - litFrom >= SHOWN_TICKS) || tick >= clickTick + REVEAL_TICKS;
+        }
         if (loaded || now - hiddenSince > HIDDEN_MS) {
             hidden = false;
             onward = false;
             Native.setInstructionsPerTick(iptDefault);
-            Log.i(TAG, "[mods] shown at tick " + tick + ", " + (now - hiddenSince) + " ms after the boot" + (loaded ? "" : ", the character not loaded"));
+            Log.i(TAG, "[mods] shown at tick " + tick + ", " + (now - hiddenSince) + " ms after the boot" + (loaded ? "" : ", the character not loaded") + (wentDark ? "" : ", no dark screen"));
         }
     }
 
