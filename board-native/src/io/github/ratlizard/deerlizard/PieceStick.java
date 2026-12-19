@@ -44,7 +44,7 @@ import co.harrishill.board.touch.tracking.TrackerParameters;
  *   The chef is turned to choose one of COMMANDS: set down it reads None,
  *   and each STEP degrees clockwise is the next, round in a circle. Pushed
  *   into a direction, it presses the command's letter and then that
- *   direction's keypad key, once, each time it enters a direction: the
+ *   direction's keypad key, once for each push out from the middle: the
  *   letter arms the command and the key carries it out on the square that
  *   way (cythera_keys.md, "How the letter and the arrow relate"), and the
  *   game goes back to its usual mode after each one, so each push is armed
@@ -118,6 +118,25 @@ final class PieceStick implements RawDataGlyphDetector.ContactEventWriter {
     static final long SETTLE = 250;
     /** Ms after the chef's last turn before the dial is set back to the middle of its command. */
     static final long RECENTRE = 400;
+    /**
+     * Ms a piece that is down may go unseen before it counts as lifted. A
+     * piece is down until its contact ends, and a contact the detector drops
+     * without an end left the piece down for good: a held keypad key stayed
+     * held, the other piece stayed blocked, and the piece, set down again
+     * under a new contact, was ignored because the old one was still its
+     * contact (the maintainer, 18 December 2026: the pieces' state froze).
+     * The detector reports every contact in every frame, a piece at rest as
+     * stationary (the Godot SDK's README, 60 frames a second), so a piece
+     * unseen for LOST ms has gone. Once it counts as lifted, the same piece
+     * under a new contact is set down afresh.
+     *
+     * A piece lifted while it pointed also kept its direction, and "one
+     * piece at a time" then blocked the other piece until the first was set
+     * down again. Lifted, a piece now points nowhere (Stick.lift).
+     */
+    static final long LOST = 300;
+    /** Ms between checks for a piece gone unseen. */
+    static final long WATCH = 100;
 
     /** The Mac key code and character of each octant's keypad key, clockwise from up. */
     static final int[][] KEYS = {
@@ -131,21 +150,26 @@ final class PieceStick implements RawDataGlyphDetector.ContactEventWriter {
     /** One piece as a joystick: where it was set down, where it is, which way it points. */
     static final class Stick {
         int contact = -1;            // the contact, or -1 while the piece is not down
+        int glyph;                   // the piece, for the log
         float cx, cy, x, y;          // its centre, and where it is now
         float enter, leave;          // display pixels from the centre to point, and to stop
         double facing, turned;       // its orientation at the last turn step, and the turn counted
         float stepX, stepY;          // where it was at the last turn step
         long turnedAt;               // when it last turned a step, or was set down
+        long seenAt;                 // when its contact was last in the detector's events
         int octant = -1;             // the direction it points, or -1
         boolean blocked;             // pushed while the other piece pointed: does nothing until brought back
 
         boolean down() { return contact >= 0; }
 
+        /** Lifted, or gone unseen: down no more, and pointing nowhere. */
+        void lift() { contact = -1; octant = -1; blocked = false; }
+
         /** Set down at C: its base is half the larger side of the detector's box, if that is sensible. */
         void setDown(BoardContactEvent c) {
-            contact = c.contactId; cx = x = stepX = c.positionX; cy = y = stepY = c.positionY;
+            contact = c.contactId; glyph = c.glyphId; cx = x = stepX = c.positionX; cy = y = stepY = c.positionY;
             facing = c.orientation; turned = 0; octant = -1; blocked = false;
-            turnedAt = SystemClock.uptimeMillis();
+            turnedAt = seenAt = SystemClock.uptimeMillis();
             float box = Math.max(c.boundingBoxExtentsX, c.boundingBoxExtentsY);
             float base = box > 160 ? box / 2 : box;   // the box's whole side or half of it; which is not documented
             if (base < 40 || base > 200) base = BASE;
@@ -159,6 +183,7 @@ final class PieceStick implements RawDataGlyphDetector.ContactEventWriter {
         int moved(BoardContactEvent c) {
             x = c.positionX; y = c.positionY;
             long now = SystemClock.uptimeMillis();
+            seenAt = now;
             double step = turn(facing, c.orientation);
             boolean turnStep = false;
             if (Math.abs(step) >= TURN_STEP) {
@@ -173,14 +198,18 @@ final class PieceStick implements RawDataGlyphDetector.ContactEventWriter {
             double r = Math.hypot(dx, dy);
             if (settling || r < (octant < 0 ? enter : leave)) {
                 if (turnStep) turned += step;
+                if (octant >= 0) Events.note(String.format("[piece] glyph %d back in, %.0f out", glyph, r));
                 return octant = -1;
             }
             double deg = (Math.toDegrees(Math.atan2(dx, -dy)) + 360) % 360;  // clockwise from up; the screen's Y runs down
             int o = (int) Math.round(deg / 45) % 8;
             if (octant >= 0 && o != octant && Math.abs(turn(octant * 45, deg)) < 22.5 + SLACK) o = octant;
+            if (o != octant) Events.note(String.format("[piece] glyph %d points %s, %.0f out", glyph, WAYS[o], r));
             return octant = o;
         }
     }
+
+    static final String[] WAYS = { "up", "up right", "right", "down right", "down", "down left", "left", "up left" };
 
     static volatile PieceStick current;
 
@@ -214,6 +243,11 @@ final class PieceStick implements RawDataGlyphDetector.ContactEventWriter {
             if (!RawDataGlyphDetector.activate(new TrackerParameters(0.035f, 0.004f, 4, true))) { Log.w(TAG, "[piece] the detector did not activate"); return false; }
             current = new PieceStick(a);
             RawDataGlyphDetector.addContactEventWriter(current);
+            final PieceStick p = current;
+            final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+            h.postDelayed(new Runnable() {
+                @Override public void run() { p.expire(); h.postDelayed(this, WATCH); }
+            }, WATCH);
             Log.i(TAG, "[piece] the Chop Chop pieces are the controls");
             return true;
         } catch (Throwable t) {
@@ -305,12 +339,12 @@ final class PieceStick implements RawDataGlyphDetector.ContactEventWriter {
 
     synchronized void millMoved(BoardContactEvent c) {
         if (!mill.down()) { if (!gone(c)) mill.setDown(c); return; }
-        if (gone(c)) { release(); mill.contact = -1; return; }
+        if (gone(c)) { release(); mill.lift(); Events.note("[piece] mill lifted"); return; }
         int o = mill.moved(c);
         // One piece at a time: pushed while the chef points, the mill does
         // nothing until it is brought back inside its ring.
         if (o < 0) mill.blocked = false;
-        else if (chef.octant >= 0 && !chef.blocked) mill.blocked = true;
+        else if (!mill.blocked && chef.octant >= 0 && !chef.blocked) { mill.blocked = true; Events.note("[piece] mill blocked: the chef points"); }
         if (mill.blocked) o = -1;
         if (Math.abs(mill.turned) >= TURN) {
             mill.turned -= Math.signum(mill.turned) * TURN;
@@ -324,6 +358,21 @@ final class PieceStick implements RawDataGlyphDetector.ContactEventWriter {
         held = o;
         final int[] key = KEYS[o];
         activity.emulator.post(() -> Native.keyDown(key[0], key[1]));
+    }
+
+    /** A piece down and unseen for LOST ms is lifted, and the mill's key let go (LOST). */
+    synchronized void expire() {
+        long now = SystemClock.uptimeMillis();
+        boolean changed = false;
+        if (mill.down() && now - mill.seenAt > LOST) {
+            release(); mill.lift(); changed = true;
+            Events.note("[piece] mill unseen for " + LOST + " ms: lifted");
+        }
+        if (chef.down() && now - chef.seenAt > LOST) {
+            chef.lift(); changed = true;
+            Events.note("[piece] chef unseen for " + LOST + " ms: lifted, " + COMMANDS[command] + " kept");
+        }
+        if (changed) activity.rings.postInvalidate();
     }
 
     void release() {
@@ -341,15 +390,15 @@ final class PieceStick implements RawDataGlyphDetector.ContactEventWriter {
             chef.setDown(c); chef.turned = -command * STEP;
             return;
         }
-        if (gone(c)) { chef.contact = -1; Events.note("[piece] chef lifted: plain clicks, " + COMMANDS[command] + " kept"); return; }
+        if (gone(c)) { chef.lift(); Events.note("[piece] chef lifted: plain clicks, " + COMMANDS[command] + " kept"); return; }
         int was = chef.octant;
         int o = chef.moved(c);
         // One piece at a time: pushed while the mill walks, the chef does
         // nothing until it is brought back inside its ring.
         if (o < 0) chef.blocked = false;
-        else if (held >= 0 || (mill.octant >= 0 && !mill.blocked)) chef.blocked = true;
+        else if (!chef.blocked && (held >= 0 || (mill.octant >= 0 && !mill.blocked))) { chef.blocked = true; Events.note("[piece] chef blocked: the mill points"); }
         // The dial: clockwise is the orientation falling, and only the turn
-        // made at the centre counts, so pushing does not change the command.
+        // made in place counts (Stick.moved), so pushing does not change the command.
         double cw = -chef.turned;
         int n = COMMANDS.length;
         int pick = ((int) Math.round(cw / STEP) % n + n) % n;
@@ -361,7 +410,11 @@ final class PieceStick implements RawDataGlyphDetector.ContactEventWriter {
         // command, so that a small turn after that does not change it.
         if (chef.turnedAt != 0 && SystemClock.uptimeMillis() - chef.turnedAt > RECENTRE)
             chef.turned = -(cw - turn(command * STEP, cw));
-        if (chef.blocked || o < 0 || o == was) return;
+        // Once for each push out from the middle: moved round the ring into
+        // another direction, it carried out the command again for each one it
+        // passed, which read as too ready to act (the maintainer, 18
+        // December 2026).
+        if (chef.blocked || o < 0 || was >= 0) return;
         final int[] letter = LETTERS[command], key = KEYS[o];
         if (letter == null) return;
         actedAt = SystemClock.uptimeMillis();
