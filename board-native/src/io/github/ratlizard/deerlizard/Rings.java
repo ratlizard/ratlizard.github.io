@@ -18,7 +18,7 @@ import android.view.View;
  * enough out to be seen past the piece's base (on 28 October 2026, at 150
  * pixels, the maintainer found it barely wider than the mill), with the
  * whole slice from the centre out to the ring filled in the direction the
- * piece points; a small circle at the centre, inside which turning counts;
+ * piece points; a small circle at the centre;
  * and a line from the centre to where the piece is now.
  *
  * The mill fills an arc as a turn builds, ARC pixels out and ARC_WIDTH wide,

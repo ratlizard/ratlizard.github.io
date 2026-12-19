@@ -30,7 +30,8 @@ import co.harrishill.board.touch.tracking.TrackerParameters;
  * the ring (enter), the piece points in the direction of the octant its
  * centre is in; moved into another octant it points that way instead;
  * brought back inside leave, or lifted, it points nowhere. Turned in place
- * inside the small circle at the centre (TURN_ZONE), it counts the turn.
+ * while it points nowhere, it counts the turn, and where it stands after the
+ * turn is its centre (TURN_STEP).
  *
  *   The mill holds down the keypad key of its direction (8 up, 9 up and
  *   right, 6 right, and on round to 7); the game walks on while the key is
@@ -72,8 +73,6 @@ final class PieceStick implements RawDataGlyphDetector.ContactEventWriter {
     static final String TAG = MainActivity.TAG;
     static final String MODEL = "chop_chop_v1.3.0.tflite";
     static final int MILL = 3, CHEF = 5;
-    /** Display pixels from the centre inside which turning a piece counts: the small circle drawn there. */
-    static final float TURN_ZONE = Rings.INNER;
     /** A piece's base, in display pixels from its centre, when the detector's box gives nothing sensible. */
     static final float BASE = 110;
     /** The push before a piece points, in display pixels, whatever its base: at least, and at most. */
@@ -94,14 +93,29 @@ final class PieceStick implements RawDataGlyphDetector.ContactEventWriter {
     /** Ms a contact must have been a piece before it marks one. */
     static final long REAL = 80;
     /**
-     * Degrees a piece turns between two events that count as turning, and ms
-     * after the last such turn in which a push is not taken. A piece's
-     * detected centre moves as it is turned, since no piece is round, and
-     * the chef turned in place pressed a command now and then (the
-     * maintainer, 12 November 2026).
+     * How a turn is told from a push. A piece's detected centre moves as it
+     * is turned, since no piece is round, and the chef turned in place
+     * pressed a command now and then (the maintainer, 12 November 2026).
+     * From 18 November a piece took no push within SETTLE ms of turning more
+     * than 1.5 degrees between two events. The detector's orientation
+     * wavers by more than that on a piece held still, so a push went through
+     * only once the piece had been held quite still at the ring, and a
+     * centre that drifted while the chef was turned was still a push as soon
+     * as the turn ended: the chef carried out a command as it was chosen
+     * (the maintainer, 18 December 2026).
+     *
+     * Now the orientation is compared with the one at the last turn step,
+     * and a turn step is TURN_STEP degrees from it. A step whose centre has
+     * moved less than DRIFT display pixels is a turn: it counts on the dial
+     * or the mill's arc, and while the piece points nowhere, the place it
+     * has moved to is its centre from then on, so drift from turning is
+     * never a push. A step whose centre has moved further is a push that
+     * turned the piece a little, and counts for nothing. For SETTLE ms after
+     * a turn or a set-down the centre follows the piece, as it is let go of.
      */
-    static final double TURNING = 1.5;
-    static final long SETTLE = 350;
+    static final double TURN_STEP = 10;
+    static final float DRIFT = 60;
+    static final long SETTLE = 250;
     /** Ms after the chef's last turn before the dial is set back to the middle of its command. */
     static final long RECENTRE = 400;
 
@@ -119,8 +133,9 @@ final class PieceStick implements RawDataGlyphDetector.ContactEventWriter {
         int contact = -1;            // the contact, or -1 while the piece is not down
         float cx, cy, x, y;          // its centre, and where it is now
         float enter, leave;          // display pixels from the centre to point, and to stop
-        double facing, turned;       // its last orientation, and the turn counted
-        long turnedAt;               // when it last turned by more than TURNING
+        double facing, turned;       // its orientation at the last turn step, and the turn counted
+        float stepX, stepY;          // where it was at the last turn step
+        long turnedAt;               // when it last turned a step, or was set down
         int octant = -1;             // the direction it points, or -1
         boolean blocked;             // pushed while the other piece pointed: does nothing until brought back
 
@@ -128,8 +143,9 @@ final class PieceStick implements RawDataGlyphDetector.ContactEventWriter {
 
         /** Set down at C: its base is half the larger side of the detector's box, if that is sensible. */
         void setDown(BoardContactEvent c) {
-            contact = c.contactId; cx = x = c.positionX; cy = y = c.positionY;
-            facing = c.orientation; turned = 0; octant = -1; turnedAt = 0; blocked = false;
+            contact = c.contactId; cx = x = stepX = c.positionX; cy = y = stepY = c.positionY;
+            facing = c.orientation; turned = 0; octant = -1; blocked = false;
+            turnedAt = SystemClock.uptimeMillis();
             float box = Math.max(c.boundingBoxExtentsX, c.boundingBoxExtentsY);
             float base = box > 160 ? box / 2 : box;   // the box's whole side or half of it; which is not documented
             if (base < 40 || base > 200) base = BASE;
@@ -139,21 +155,24 @@ final class PieceStick implements RawDataGlyphDetector.ContactEventWriter {
                 c.glyphId, cx, cy, c.boundingBoxExtentsX, c.boundingBoxExtentsY, base, enter));
         }
 
-        /** Moved to C: the octant it points in now, or -1; the turn since the last call is added to turned while it is at the centre. */
+        /** Moved to C: the octant it points in now, or -1; a turn step made while it points nowhere is added to turned. */
         int moved(BoardContactEvent c) {
             x = c.positionX; y = c.positionY;
+            long now = SystemClock.uptimeMillis();
+            double step = turn(facing, c.orientation);
+            boolean turnStep = false;
+            if (Math.abs(step) >= TURN_STEP) {
+                turnStep = Math.hypot(x - stepX, y - stepY) < DRIFT;
+                if (turnStep) turnedAt = now;
+                facing = c.orientation; stepX = x; stepY = y;
+            }
+            // Just turned or set down, and pointing nowhere: where it is now is its centre.
+            boolean settling = octant < 0 && now - turnedAt < SETTLE;
+            if (settling) { cx = x; cy = y; }
             float dx = x - cx, dy = y - cy;
             double r = Math.hypot(dx, dy);
-            double step = turn(facing, c.orientation);
-            facing = c.orientation;
-            long now = SystemClock.uptimeMillis();
-            if (Math.abs(step) > TURNING) turnedAt = now;
-            // While it is being turned it does not start to point.
-            boolean turning = octant < 0 && now - turnedAt < SETTLE;
-            if (turning || r < (octant < 0 ? enter : leave)) {
-                // A turn counts only at the centre: pushing a piece out to
-                // the ring turns it a little too.
-                if (r < TURN_ZONE) turned += step;
+            if (settling || r < (octant < 0 ? enter : leave)) {
+                if (turnStep) turned += step;
                 return octant = -1;
             }
             double deg = (Math.toDegrees(Math.atan2(dx, -dy)) + 360) % 360;  // clockwise from up; the screen's Y runs down
