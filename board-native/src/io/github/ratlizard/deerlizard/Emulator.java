@@ -33,11 +33,13 @@ final class Emulator extends Thread {
     volatile String status = "booting";
     volatile boolean stopping;
     final Saves saves;
+    final String mod;   // Mods: the mode this run boots
 
-    Emulator(Context context, int width, int height) {
+    Emulator(Context context, int width, int height, String mod) {
         this.context = context;
         this.width = width;
         this.height = height;
+        this.mod = mod;
         this.saves = new Saves(context);
         setName("emulator");
     }
@@ -57,7 +59,8 @@ final class Emulator extends Thread {
 
     void boot() throws IOException {
         long t0 = SystemClock.uptimeMillis();
-        byte[] archive = readAll(context.getAssets().open("game.sit"));
+        byte[] archive = Mods.apply(context, mod, readAll(context.getAssets().open("game.sit")));
+        Log.i(TAG, "mode " + mod);
         int epoch = (int) (System.currentTimeMillis() / 1000 + MAC_EPOCH_OFFSET);
         boolean powerpc = !new String(readAll(context.getAssets().open("cpu")), "UTF-8").trim().equals("68k");
         Log.i(TAG, powerpc ? "the PowerPC program" : "the 68K program");

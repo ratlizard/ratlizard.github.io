@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
         try { System.loadLibrary("board"); } catch (Throwable t) { Log.w(TAG, "libboard did not load: " + t); }
     }
 
-    Emulator emulator;
+    volatile Emulator emulator;   // a new one each time the mode changes
     SurfaceView view;
     Rings rings;   // drawn over the game while the spice mill or the chef is down
     SharedPreferences settings;
@@ -54,8 +54,8 @@ public class MainActivity extends Activity {
         int dw = Math.max(m.widthPixels, m.heightPixels), dh = Math.min(m.widthPixels, m.heightPixels);
         int h = Math.min(HEIGHT, dh) & ~1;
         int w = Math.max(640, Math.round(dw * (float) h / dh)) & ~1;
-        emulator = new Emulator(this, w, h);
         settings = getSharedPreferences("deerlizard", MODE_PRIVATE);
+        emulator = new Emulator(this, w, h, mode());
         Native.setUndither(undither());
         view = new SurfaceView(this);
         rings = new Rings(this);
@@ -79,6 +79,43 @@ public class MainActivity extends Activity {
     }
 
     boolean undither() { return settings.getBoolean("undither", false); }
+
+    /** The mode chosen last (Mods), or the plain game. */
+    String mode() { return settings.getString("mode", Mods.PLAIN); }
+
+    /**
+     * Another mode: the running game writes its changed files and stops, and
+     * the game boots again in the mode chosen, in the same window. The
+     * module's state belongs to the thread that runs it (Native), so the new
+     * run starts from nothing on a new thread.
+     */
+    volatile boolean switching;   // a mode change under way; a press during it is ignored
+    synchronized void setMode(String id) {
+        String label = Mods.label(this, id);
+        if (switching) return;
+        if (id.equals(emulator.mod)) {
+            toast(label + " is on");
+            return;
+        }
+        switching = true;
+        settings.edit().putString("mode", id).apply();
+        toast(label);
+        Events.note("[menu] mode " + id);
+        new Thread(() -> {
+            Emulator old = emulator;
+            old.stopping = true;
+            try { old.join(5000); } catch (InterruptedException ignored) { }
+            Emulator next = new Emulator(this, old.width, old.height, id);
+            next.setSurface(old.surface);
+            emulator = next;
+            next.start();
+            switching = false;
+        }, "mode").start();
+    }
+
+    void toast(String text) {
+        runOnUiThread(() -> android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_SHORT).show());
+    }
 
     /** The undither filter on or off, and remembered for the next launch. */
     void setUndither(boolean on) {

@@ -1,0 +1,8 @@
+# The modes build.sh puts in the app beside the plain game (Mods.java), one a
+# line: id|name on the pause screen|program folder|Cythera Data folder. The
+# folders are under PATCHES (default ~/e-z-g-cythera/patches), made as
+# PLAYER-NOTES.md has it for each mod's app of 18 December 2026; an empty one
+# is the plain game's. The buttons are in the ids' order.
+crazy|Crazy Mod||crazy/6-rickroll
+es|En Español|spanish-board|spanish-board
+halloween|Halloween Mod|app-halloween|halloween-board

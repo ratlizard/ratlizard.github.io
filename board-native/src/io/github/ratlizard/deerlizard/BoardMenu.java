@@ -15,7 +15,8 @@ import co.harrishill.board.session.SessionManagerBridge;
  * swallowed, so the activity still receives them. Quit and Save & Quit both
  * write the changed files and end the app; a game is saved in the game.
  * One button of the app's turns grimoire's undither filter on and off
- * (screen.c), and the choice is kept for the next launch.
+ * (screen.c), and one for each mode boots the game in that mode (Mods); both
+ * choices are kept for the next launch.
  */
 final class BoardMenu {
     static final String TAG = MainActivity.TAG;
@@ -50,8 +51,8 @@ final class BoardMenu {
     }
 
     /**
-     * The pause screen's one button of the app's, Undither, which turns the
-     * filter on and off. The arrays are the buttons' ids, texts and icons, set
+     * The pause screen's buttons of the app's: Undither, which turns the
+     * filter on and off, and the modes. The arrays are the buttons' ids, texts and icons, set
      * once, as the SheepShaver apps' Keyboard and Cheats buttons are
      * (e-z-g-disassembly, tools/sheepshaver-board/BoardMenu.java). The first
      * build named the button "Undither: On" or "Undither: Off" and set the
@@ -62,8 +63,17 @@ final class BoardMenu {
         String[] none = new String[0];
         // The app's name in the Board's list, which is a mod's name in a mod's app (build.sh's LABEL).
         String title = String.valueOf(activity.getApplicationInfo().loadLabel(activity.getPackageManager()));
-        BoardNativePlugin.setPauseContext(activity.getPackageName(), title, false,
-            new String[] { "undither" }, new String[] { "Undither" }, new String[] { "" }, none, none, new int[0]);
+        // Then one button for each mode (Mods), named for the mode; each
+        // name stays as set, since a second context stopped the presses.
+        String[][] modes = Mods.list(activity);
+        String[] ids = new String[modes.length + 1], texts = new String[modes.length + 1], icons = new String[modes.length + 1];
+        ids[0] = "undither"; texts[0] = "Undither"; icons[0] = "";
+        for (int i = 0; i < modes.length; i++) {
+            ids[i + 1] = "mode:" + modes[i][0];
+            texts[i + 1] = modes[i][1];
+            icons[i + 1] = "";
+        }
+        BoardNativePlugin.setPauseContext(activity.getPackageName(), title, false, ids, texts, icons, none, none, new int[0]);
     }
 
     static void show() {
@@ -73,8 +83,13 @@ final class BoardMenu {
     static void onResult() {
         String action = PauseResultCallbackImpl.getActionType();
         Log.i(TAG, "[menu] pause screen: " + action);
-        if ("CUSTOM_ACTION".equals(action) && "undither".equals(PauseResultCallbackImpl.getCustomButtonId()) && activity != null) {
+        String button = PauseResultCallbackImpl.getCustomButtonId();
+        if ("CUSTOM_ACTION".equals(action) && "undither".equals(button) && activity != null) {
             activity.setUndither(!activity.undither());
+            return;
+        }
+        if ("CUSTOM_ACTION".equals(action) && button != null && button.startsWith("mode:") && activity != null) {
+            activity.setMode(button.substring(5));
             return;
         }
         if (action != null && action.startsWith("EXIT_GAME") && activity != null) activity.quit();

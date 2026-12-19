@@ -41,6 +41,12 @@
 #   DATA   a folder with the mod's "Cythera Data.data", and "Cythera
 #          Data.rsrc" if the mod changes that fork too, in place of the
 #          archive's (swap_program.py); needs APP
+#   MODS   the modes on the pause screen, a list as mods.txt (the default);
+#          each mode's forks that differ from the plain game's go in the APK
+#          and replace those in the pack at boot (Mods.java). MODS= builds
+#          the plain game alone. Needs APP
+#   PATCHES  the folder the paths in MODS are under (default
+#          ~/e-z-g-cythera/patches)
 #   KEYSTORE  the signing key; an installed app is updated only with the key
 #          it was signed with (default ~/e-z-g-cythera/board/deerlizard.keystore,
 #          outside the repository so that it survives the removal of a front,
@@ -104,6 +110,24 @@ if [ -n "$APP" ]; then
   python3 "$here/swap_program.py" "$work/game.kpk" "$APP" "$work/assets/game.sit" $DATA
 else
   cp -L "$GAME" "$work/assets/game.sit"
+fi
+MODS=${MODS-"$here/mods.txt"}
+PATCHES=${PATCHES:-$HOME/e-z-g-cythera/patches}
+if [ -n "$MODS" ] && [ -n "$APP" ]; then
+  # Each mode's forks, those that differ from the plain game's (Mods.java).
+  grep -v '^#' "$MODS" | grep -v '^ *$' | while IFS='|' read -r id name prog scen; do
+    m="$work/assets/mods/$id"; mkdir -p "$m"
+    printf '%s\n' "$name" > "$m/label"
+    if [ -n "$prog" ]; then
+      cmp -s "$PATCHES/$prog/Cythera.data" "$APP/Cythera.data" || cp "$PATCHES/$prog/Cythera.data" "$m/program.data"
+      cmp -s "$PATCHES/$prog/Cythera.rsrc" "$APP/Cythera.rsrc" || cp "$PATCHES/$prog/Cythera.rsrc" "$m/program.rsrc"
+    fi
+    if [ -n "$scen" ]; then
+      cp "$PATCHES/$scen/Cythera Data.data" "$m/scenario.data"
+      [ ! -f "$PATCHES/$scen/Cythera Data.rsrc" ] || cp "$PATCHES/$scen/Cythera Data.rsrc" "$m/scenario.rsrc"
+    fi
+    echo "mode $id ($name): $(ls "$m" | tr '\n' ' ')"
+  done
 fi
 cp "$MODEL" "$work/assets/"   # PieceStick.java
 # The chef's dial draws the program's cursors (Rings.java, cursors.py); with
