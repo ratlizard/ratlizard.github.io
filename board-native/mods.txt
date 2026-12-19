@@ -4,12 +4,14 @@
 # PLAYER-NOTES.md has it for each mod's app of 18 December 2026; an empty one
 # is the plain game's. The buttons are in the ids' order.
 #
-# Bugfixes (19 December 2026) is grimoire's Patches section with its "all"
-# choice: the 102 data fixes outside the lists that start off, with the text
-# choices that start picked and the community dialogue collection's typos
-# (utilities/patch_build.mjs, buildFixes), and every program fix but the
-# design changes, with walk-path, which the chef needs (utilities/app_patch.mjs
-# --only), both over the shipped forks of reference/game's .hqx files.
+# Bugfixes (19 December 2026) is every fix grimoire's Patches section lists
+# but its Utility Mods, the lists that start off among them at the
+# maintainer's word: 121 data fixes, with the text choices that start picked
+# and the community dialogue collection's typos (utilities/patch_build.mjs,
+# buildFixes), and every program fix and design change but halloween-colors,
+# the Halloween mod's, 67 in all with walk-path, which the chef needs
+# (utilities/app_patch.mjs --only), both over the shipped forks of
+# reference/game's .hqx files.
 bugfixes|Bugfixes|bugfixes-board/app|bugfixes-board
 crazy|Crazy Mod||crazy/6-rickroll
 es|En Español|spanish-board|spanish-board
