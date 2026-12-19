@@ -135,7 +135,7 @@ public class MainActivity extends Activity {
                 }
             }
             settings.edit().putString("mode", id).apply();
-            toast(label);
+            toast(saved ? "Switching to " + label : label);
             old.stopping = true;
             try { old.join(5000); } catch (InterruptedException ignored) { }
             Emulator next = new Emulator(this, old.width, old.height, id, saved);

@@ -216,6 +216,19 @@ FN(jint, present)(JNIEnv *env, jclass c) {
     return (jint)(seen ? lit * 1000 / seen : 1000);
 }
 
+// How much of the screen is lit, as present() samples it, with nothing handed
+// to screen.c: the screen keeps the picture it has (Emulator, a change of
+// mode out of sight).
+FN(jint, lit)(JNIEnv *env, jclass c) {
+    uint32_t w = cw_width(), h = cw_height();
+    const uint8_t *px = cw_render();
+    if (!px) return 1000;
+    uint32_t lit = 0, seen = 0;
+    for (uint32_t i = 0; i < w * h; i += 197, seen++)
+        if (px[i * 4] | px[i * 4 + 1] | px[i * 4 + 2]) lit++;
+    return (jint)(seen ? lit * 1000 / seen : 1000);
+}
+
 // Neither touches the module's state, so either may come from any thread.
 FN(void, setView)(JNIEnv *env, jclass c, jfloat zoom, jfloat u, jfloat v) { screen_set_view(zoom, u, v); }
 FN(void, setUndither)(JNIEnv *env, jclass c, jboolean on) { screen_set_undither(on ? 1 : 0); }

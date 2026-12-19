@@ -54,4 +54,6 @@ final class Native {
     static native void setUnditherIndices(boolean on);
     /** Draws the screen into the surface; returns the lit part of the screen in thousandths. */
     static native int present();
+    /** The lit part of the screen in thousandths, as present() reports it, with the screen left as it is. */
+    static native int lit();
 }

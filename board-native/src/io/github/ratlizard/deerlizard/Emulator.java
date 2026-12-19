@@ -157,26 +157,57 @@ final class Emulator extends Thread {
      * a character is opened, made or saved). The start screen is 640 by 480
      * in the middle of the game's screen, and Onward is 80 left of the
      * middle and 122 above it (the Board's screenshot of 18 December 2026,
-     * 1280x720). The screen is up by tick 900 of a new run on the desktop
-     * (tools/drive-scripts/powerpc/newgame.ticks.txt); the click waits for
-     * that tick and for the screen to have been lit for LIT_TICKS more, past
-     * its fade from black, and is given up at GIVE_UP.
+     * 1280x720).
+     *
+     * All of it is out of sight. The screen keeps the old run's last picture
+     * and the sound is dropped, and the game runs unpaced until the
+     * character is back. Paced, the start screen came up 18 seconds after the
+     * boot, at tick 1030 (the Board's log of 19 December 2026), most of it
+     * the game waiting on the clock, so until the click a tick is FAST_IPT
+     * instructions and the clock runs ahead. The click waits for tick
+     * ONWARD_TICK, when the screen is up on the desktop
+     * (tools/drive-scripts/powerpc/newgame.ticks.txt), and for the screen to
+     * have been lit for LIT_TICKS more, past its fade from black; Native.lit
+     * reads it without drawing it. After the click the ticks are the usual
+     * length, and the game is shown REVEAL_TICKS later, when the character
+     * has loaded (about 4 seconds after the click on the Board). Past
+     * HIDDEN_MS the game is shown wherever it is.
      */
-    static final int ONWARD_TICK = 900, LIT_TICKS = 120, GIVE_UP = 4000;
-    int litFrom = -1;
+    static final int ONWARD_TICK = 900, LIT_TICKS = 120, FAST_IPT = 50_000, REVEAL_TICKS = 300;
+    static final long HIDDEN_MS = 30_000;
+    boolean hidden;
+    long hiddenSince, litAt;
+    int litFrom = -1, clickTick = -1, iptDefault;
     long onwardUpAt;   // when the button is let go, 250 ms after the press, as Remote's click
-    void clickOnward(int lit, long now) {
+
+    /** One step of the hidden run: the game unpaced, nothing shown or heard. */
+    void hiddenStep(long now, byte[] audio) {
+        runCatchup(now, 42);
+        Native.audioDrain(audio);
         int tick = Native.tick();
-        if (tick > GIVE_UP) { onward = false; Log.w(TAG, "[mods] Onward not clicked by tick " + tick); return; }
-        if (tick < ONWARD_TICK || lit < 500) { litFrom = -1; return; }
-        if (litFrom < 0) litFrom = tick;
-        if (tick - litFrom < LIT_TICKS) return;
-        onward = false;
-        int v = height / 2 - 122, h = width / 2 - 80;
-        Native.mouseMove(v, h);
-        Native.mouseDown(v, h);
-        onwardUpAt = now + 250;
-        Log.i(TAG, "[mods] Onward clicked at tick " + tick);
+        if (onward && now - litAt >= 100) {
+            litAt = now;
+            int lit = Native.lit();
+            if (tick < ONWARD_TICK || lit < 500) litFrom = -1;
+            else if (litFrom < 0) litFrom = tick;
+            else if (tick - litFrom >= LIT_TICKS) {
+                onward = false;
+                clickTick = tick;
+                Native.setInstructionsPerTick(iptDefault);
+                int v = height / 2 - 122, h = width / 2 - 80;
+                Native.mouseMove(v, h);
+                Native.mouseDown(v, h);
+                onwardUpAt = now + 250;
+                Log.i(TAG, "[mods] Onward clicked at tick " + tick + ", " + (now - hiddenSince) + " ms after the boot");
+            }
+        }
+        boolean loaded = clickTick >= 0 && tick >= clickTick + REVEAL_TICKS && onwardUpAt == 0;
+        if (loaded || now - hiddenSince > HIDDEN_MS) {
+            hidden = false;
+            onward = false;
+            Native.setInstructionsPerTick(iptDefault);
+            Log.i(TAG, "[mods] shown at tick " + tick + ", " + (now - hiddenSince) + " ms after the boot" + (loaded ? "" : ", the character not loaded"));
+        }
     }
 
     /** Ms after the last sound the game made before a black screen runs unpaced again. */
@@ -187,8 +218,13 @@ final class Emulator extends Thread {
     long written;            // frames written to the track
 
     void play(AudioTrack track, byte[] audio) {
-        final int iptDefault = Native.instructionsPerTick();
+        iptDefault = Native.instructionsPerTick();
         int ipt = iptDefault;
+        if (onward) {
+            hidden = true;
+            hiddenSince = SystemClock.uptimeMillis();
+            Native.setInstructionsPerTick(FAST_IPT);
+        }
         long t0 = SystemClock.uptimeMillis(), lastT = t0, winT = t0, blackSince = 0, lastScan = t0;
         int startTick = Native.tick(), lit = 1000, catchingUp = 0;
         long insWindow = 0, frames = 0, guestMsWindow = 0, drawMsWindow = 0;
@@ -198,6 +234,16 @@ final class Emulator extends Thread {
             for (Runnable r; (r = input.poll()) != null; ) r.run();
             if (surfaceChanged) { surfaceChanged = false; Native.setSurface(surface); }
             long now = SystemClock.uptimeMillis();
+            if (onwardUpAt > 0 && now >= onwardUpAt) {
+                onwardUpAt = 0;
+                Native.mouseUp(height / 2 - 122, width / 2 - 80);
+            }
+            if (hidden) {
+                hiddenStep(now, audio);
+                startTick = Native.tick(); t0 = SystemClock.uptimeMillis(); lastT = t0; winT = t0;
+                if (now - lastScan >= 2000) { lastScan = now; saves.scan(); }
+                continue;
+            }
             int deadline = startTick + (int) Math.floor((now - t0) / 1000.0 * VBL_HZ);
             boolean drawn;
             if (lit > 20) blackSince = 0;
@@ -297,11 +343,6 @@ final class Emulator extends Thread {
                     blackSince != 0 ? ", black" : catchingUp > 0 ? ", catching up" : "");
                 Log.i(TAG, "stat: " + status);
                 insWindow = 0; frames = 0; guestMsWindow = 0; drawMsWindow = 0; winT = now;
-            }
-            if (onward) clickOnward(lit, now);
-            if (onwardUpAt > 0 && now >= onwardUpAt) {
-                onwardUpAt = 0;
-                Native.mouseUp(height / 2 - 122, width / 2 - 80);
             }
             if (now - lastScan >= 2000) { lastScan = now; saves.scan(); }
             long spare = 16 - (SystemClock.uptimeMillis() - now);
