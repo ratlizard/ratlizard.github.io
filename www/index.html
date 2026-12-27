@@ -1509,7 +1509,7 @@ async function renderCheats() {
   if (!gameId) { status.textContent = 'Play first. The preference file exists once the game has run.'; return; }
   let rec = null;
   try { rec = await prefsRecord(); } catch (e) {}
-  if (!rec) { status.textContent = 'No stored preferences yet for this game. Play a moment (the page stores them within two seconds) and open this panel again.'; return; }
+  if (!rec) { status.textContent = 'The preferences for this game are not here so far. Play for two seconds and open this panel again.'; return; }
   const ui = resourceForkFind(rec.rsrc, 'Pref', 130);
   if (!ui || ui.length !== 4) { status.textContent = `UI Prefs not found in the stored preferences (${rec.rsrc.length} bytes).`; return; }
   const bytes = rec.rsrc.subarray(ui.offset, ui.offset + 4);

@@ -6,8 +6,8 @@
 //   curl -s localhost:8766 -d '{"op":"tap","x":34,"y":20}'
 //   curl -s localhost:8766 -d '{"op":"eval","js":"document.getElementById(\"log\").textContent.slice(-2000)"}'
 //
-// One page at a time: a new connection replaces the old one. No library, so
-// nothing to install: the WebSocket framing below is the subset a browser
+// One page at a time: a new connection replaces the old one. It is without a library, so
+// there is nothing to install: the WebSocket framing below is the subset a browser
 // sends (masked frames, text, ping, close).
 import http from "node:http";
 import crypto from "node:crypto";

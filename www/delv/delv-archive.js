@@ -2378,8 +2378,8 @@ function buildNewGameSave(arc, o) {
    picked; the creation script 0x1801 with its table 0x0501 and helpers;
    the slideshow's text 0x0240 and pictures 0x8F80 to 0x8F87; the classes
    0x1AF1 to 0x1AFF; and then the hero's zone alone, its map 0x80zz, list
-   0x81zz and entry script 0x14zz, and the king's conversation. No other
-   zone's resource is touched, which is why the others can go.
+   0x81zz and entry script 0x14zz, and the king's conversation. The resources
+   of other zones are not touched, which is why the others can go.
 
    So, of the open scenario:
 

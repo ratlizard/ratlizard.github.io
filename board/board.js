@@ -78,7 +78,7 @@ if (Board.isOnDevice) {
 
   // The system menu's Quit: the game's writes go to the browser store first
   // (the page's syncSaves, normally every 2 s), then to the Board's saves.
-  // No Save & Quit: saving a character is done in the game, and the menu
+  // Save & Quit is left out: saving a character is done in the game, and the menu
   // could only copy what the game had already written.
   Board.pause.setContext({ gameName: "Cythera", offerSaveOption: false });
   Board.pause.onResult(async (result) => {
