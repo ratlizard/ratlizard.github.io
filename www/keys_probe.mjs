@@ -99,6 +99,18 @@ await sleep(300);
 const early = await run(`document.getElementById('savesnote').textContent`);
 check(/press Play first/.test(early), 'an import before Play has its answer in the panel', early);
 
+// ---- a tune before Play, and one panel at a time --------------------------------
+await run(`document.getElementById('patchbtn').click(); document.getElementById('musicbtn').click(); true`);
+const shown = await run(`[...document.querySelectorAll('.panel')].filter(p => !p.hidden).map(p => p.id).join(', ')`);
+check(shown === 'musicpanel', 'one panel is open at a time', shown);
+await run(`(() => { const dt = new DataTransfer(); dt.items.add(new File([new Uint8Array([0x4D,0x54,0x68,0x64,0,0,0,6,0,0,0,1,0,96,
+  0x4D,0x54,0x72,0x6B,0,0,0,12,0,0x90,60,100,96,0x80,60,0,0,0xFF,0x2F,0])], 'a.mid'));
+  const i = document.getElementById('musicfile'); i.files = dt.files; i.dispatchEvent(new Event('change')); return true; })()`);
+await waitFor(() => run(`/MIDI|playable/.test(document.getElementById('musicnews').textContent)`), 'the answer about a tune', 60000);
+const tune = await run(`document.getElementById('musicnews').textContent + ', ' + document.getElementById('musicnote').textContent`);
+check(/^1 MIDI, 1 of 11/.test(tune), 'a tune chosen before Play is in the game', tune);
+await run(`document.getElementById('musicclose').click(); true`);
+
 await run(`document.getElementById('play').click(); true`);
 await waitFor(() => run(`document.body.classList.contains('playing') && screenLit > 0.5`), 'the start board');
 await sleep(3000);

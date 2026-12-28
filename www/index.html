@@ -216,6 +216,7 @@
   <div class="row"><label><button id="musicfilebtn">Choose a zip, .mid or .wav</button><input type="file" id="musicfile" accept=".zip,.mid,.midi,.wav,.exe,.qtx" multiple hidden></label></div>
   <div class="row"><select id="musicsource"></select> <a id="musicdownload" class="linkbtn" target="_blank" rel="noopener">Download</a> <button id="musicfetch">Fetch</button></div>
   <div class="row"><input id="musicurl" type="url" placeholder="https://… any other zip"> <button id="musicload">Fetch</button></div>
+  <div class="row" id="musicnews" role="status" hidden></div>
   <div class="row dim">cytheraguides.com does not allow another site to read its files, so Fetch fails there. <b>Download</b> opens the chosen set in a new tab. Save it, then use <b>Choose a zip</b> above. Fetch stays for a site that does allow it.</div>
   <div class="row"><button id="musicclear">Remove all, and play the game's music</button></div>
   <div class="row"><table id="musictable"></table></div>
@@ -244,6 +245,14 @@ const MAC_KEY = { KeyA:0x00,KeyS:0x01,KeyD:0x02,KeyF:0x03,KeyH:0x04,KeyG:0x05,Ke
 const MAC_CHAR = { Enter:13,NumpadEnter:3,Tab:9,Space:32,Backspace:8,Escape:27,ArrowLeft:28,ArrowRight:29,ArrowUp:30,ArrowDown:31 };
 
 const logEl = document.getElementById('log'), statEl = document.getElementById('stat');
+// A button's panel, opened or closed. One is open at a time: until 28 December
+// 2026 each opened on top of the last, with the edges of the others around it.
+function openPanel(p) {
+  const on = p.hidden;
+  for (const id of ['menupanel', 'cheatpanel', 'savespanel', 'musicpanel', 'patchpanel']) document.getElementById(id).hidden = true;
+  p.hidden = !on;
+  return on;
+}
 function say(s) { logEl.textContent += s + '\n'; logEl.scrollTop = logEl.scrollHeight; console.log(s); }
 const dec = new TextDecoder();
 let wasm, mem;
@@ -1058,6 +1067,7 @@ async function installMusicFile(checksum, label, bytes, store) {
 // tunes too -- and the first eleven become the eleven tunes. The log lists
 // what went where, because matching by order is only as good as the naming.
 async function installMusicFiles(files) {
+  if (!await musicBoot()) return;
   const named = [], rest = [];
   for (const f of files) (MUSIC_NAME.test(f.name) ? named : rest).push(f);
   rest.sort(naturalOrder);
@@ -1082,13 +1092,14 @@ async function installMusicFiles(files) {
   const parts = [];
   if (midi) parts.push(`${midi} MIDI`);
   if (rec) parts.push(`${rec} recording${rec === 1 ? '' : 's'}`);
-  if (bad) parts.push(`${bad} this host cannot read`);
-  say('music: ' + (parts.length ? parts.join(', ') : 'nothing usable') + `; ${wasm.cw_tune_count()} installed`);
+  if (bad) parts.push(`${bad} not playable`);
+  musicNews(parts.length ? parts.join(', ') : 'nothing to play');
   renderMusic();
 }
 
 // A zip, or a single file.
 async function acceptMusicBytes(name, bytes) {
+  if (!await musicBoot()) return;
   // The instruments, where archive.org could not be reached.
   if (/\.(exe|qtx)$/i.test(name) || /^QuickTime Musical Instruments/i.test(name)) {
     try { localStorage.setItem('qtmusic', '1'); } catch (e) {}
@@ -1098,10 +1109,10 @@ async function acceptMusicBytes(name, bytes) {
     return;
   }
   if (/\.zip$/i.test(name) || (bytes.length > 4 && bytes[0] === 0x50 && bytes[1] === 0x4B)) {
-    say('music: unpacking…');
+    musicNews('unpacking…');
     const entries = await unzip(bytes);
-    if (!entries) { say('music: that does not look like a zip'); return; }
-    if (!entries.length) { say('music: no music in the zip that this host could use'); return; }
+    if (!entries) { musicNews(name + ' is not a whole zip file'); return; }
+    if (!entries.length) { musicNews('music files in ' + name + ': 0'); return; }
     await installMusicFiles(entries);
     return;
   }
@@ -1226,7 +1237,7 @@ const tuneName = sum => (GAME_TUNES.find(t => (t.sum >>> 0) === (sum >>> 0)) || 
 // Render every tune and install each as it comes back. Resolves once the
 // first is installed when the instruments were already here, or after
 // `waitMs`, whichever is sooner; the rest go on behind the game.
-async function qtRenderGameTunes(waitMs) {
+async function qtRenderGameTunes(waitMs, given) {
   if (!qt.ready) return;
   if (!qt.tunes.length) {
     try { qt.tunes = readGameTunes(); } catch (e) { say('music: could not read the tunes: ' + e.message); }
@@ -1239,6 +1250,8 @@ async function qtRenderGameTunes(waitMs) {
     let w;
     try { w = await ready; } catch (e) {
       first();
+      // The visitor's file is wrong, so the instruments in the store play again.
+      if (given && qt.ready === ready) { musicNews('the instruments are not in that file (' + e.message + ')'); qtRestart(); return; }
       if (qt.ready === ready) { qtStop(); qtNote('the page could not fetch the instruments'); }
       say(`music: could not get QuickTime 3's instruments (${e.message}), so the built-in instruments play. Music has a file picker for QUICKTIM.EXE.`);
       return;
@@ -1271,7 +1284,7 @@ async function qtRestart(file) {
   wasm.cw_tune_clear();
   await restoreMusic();
   qtBegin(file);
-  await qtRenderGameTunes(0);
+  await qtRenderGameTunes(0, !!file);
 }
 
 // --- patches. A Magpie patch is a Delver Archive holding the resources to
@@ -1412,7 +1425,7 @@ async function renderPatches() {
   let recs = [];
   try { recs = await listPatches(); } catch (e) {}
   document.getElementById('patchnote').textContent =
-    recs.length ? `${recs.length} patch${recs.length > 1 ? 'es' : ''}, applied at every load` : 'the game is unpatched';
+    recs.length ? `${recs.length} patch${recs.length > 1 ? 'es' : ''}, applied at every load` : gameId ? 'the game is unpatched' : 'no game loaded yet';
   patchTable.innerHTML = recs.length
     ? '<tr><th>name</th><th>changes</th><th>size</th><th></th></tr>' + recs.map((r, i) =>
         `<tr><td>${r.name.replace(/</g, '&lt;')}</td><td>${patchChanges(r.replaced, r.added)}</td><td>${r.bytes.length.toLocaleString()} B</td><td><button data-i="${i}">Remove</button></td></tr>`).join('')
@@ -1424,7 +1437,7 @@ async function renderPatches() {
     if (confirm('Removed. Reload the page to play the game unpatched?')) location.reload();
   };
 }
-document.getElementById('patchbtn').onclick = () => { patchPanel.hidden = !patchPanel.hidden; if (!patchPanel.hidden) renderPatches(); };
+document.getElementById('patchbtn').onclick = () => { if (openPanel(patchPanel)) renderPatches(); };
 document.getElementById('patchclose').onclick = () => patchPanel.hidden = true;
 document.getElementById('patchfilebtn').onclick = () => document.getElementById('patchfile').click();
 document.getElementById('patchfile').onchange = async e => {
@@ -1459,7 +1472,7 @@ async function renderMusic() {
   let recs = [];
   try { recs = await listMusic(); } catch (e) {}
   const by = new Map(recs.map(r => [r.checksum >>> 0, r]));
-  note.textContent = recs.length ? `${recs.length} of ${GAME_TUNES.length} tunes replaced` : 'the game\'s music plays';
+  note.textContent = !gameId ? 'no game loaded yet' : recs.length ? `${recs.length} of ${GAME_TUNES.length} tunes replaced` : 'the game\'s music plays';
   document.getElementById('qtmusic').checked = qtWanted();
   qtNote(qt.note);
   const kindName = k => k === 2 ? 'recording' : k === 1 ? 'MIDI' : '';
@@ -1468,7 +1481,7 @@ async function renderMusic() {
     return `<tr><td>${t.name}</td><td>${r ? r.name.replace(/</g, '&lt;') : '<span class="dim">the game’s tune' + (qt.installed.has(t.sum >>> 0) ? ', on QuickTime’s instruments' : '') + '</span>'}</td><td>${r ? kindName(r.kind) : ''}</td></tr>`;
   }).join('');
 }
-document.getElementById('musicbtn').onclick = () => { musicPanel.hidden = !musicPanel.hidden; if (!musicPanel.hidden) renderMusic(); };
+document.getElementById('musicbtn').onclick = () => { if (openPanel(musicPanel)) renderMusic(); };
 document.getElementById('musicclose').onclick = () => musicPanel.hidden = true;
 document.getElementById('musicfilebtn').onclick = () => document.getElementById('musicfile').click();
 document.getElementById('musicfile').onchange = async e => {
@@ -1481,15 +1494,33 @@ document.getElementById('musicfile').onchange = async e => {
     await installMusicFiles(entries);
   }
 };
+// A message about the visitor's music, in the panel as well as the log. The
+// log is closed for most people, so a fetch that failed had no message.
+function musicNews(s) {
+  const el = document.getElementById('musicnews');
+  el.textContent = s;
+  el.hidden = !s;
+  if (s) say('music: ' + s);
+}
+// The game's disk is where a tune goes and its id is what the store is filed
+// under, so the game is loaded first. Before Play, a good MIDI file was "could
+// not be read", a file of instruments was dropped and Remove all left every
+// file in the store (28 December 2026).
+async function musicBoot() {
+  if (booted) { musicNews(''); return true; }
+  musicNews('loading the game first…');
+  try { await boot(); musicNews(''); await renderMusic(); return true; }
+  catch (e) { musicNews('an error in loading the game (' + (e.message || e) + ')'); return false; }
+}
 async function fetchMusic(url) {
   if (!url) return;
-  say('music: fetching ' + url);
+  musicNews('fetching ' + url);
   try {
     const res = await fetch(url);
-    if (!res.ok) { say(`music: the server answered ${res.status}`); return; }
+    if (!res.ok) { musicNews(`the server's answer was ${res.status}`); return; }
     await acceptMusicBytes(url.split('/').pop() || 'download.zip', new Uint8Array(await res.arrayBuffer()));
   } catch (e) {
-    say('music: could not fetch it (' + e.message + '). The site has to allow cross-origin reads. If it does not, download the zip and choose it below.');
+    musicNews('the page could not fetch it (' + e.message + '). Download the zip, then use Choose a zip');
   }
 }
 document.getElementById('musicload').onclick = () => fetchMusic(document.getElementById('musicurl').value.trim());
@@ -1509,11 +1540,12 @@ document.getElementById('musicload').onclick = () => fetchMusic(document.getElem
   };
 }
 document.getElementById('musicclear').onclick = async () => {
-  try { await clearMusicStore(); } catch (e) {}
+  if (!await musicBoot()) return;
+  try { await clearMusicStore(); } catch (e) { musicNews('the files are still in the store (' + e + ')'); return; }
   wasm.cw_tune_clear();
   qt.user.clear();
   await qtRestart();
-  say('music: removed, and the game\'s music plays again from the next tune');
+  musicNews('removed, and the game\'s music plays again from the next tune');
   renderMusic();
 };
 document.getElementById('qtmusic').onchange = async e => {
@@ -1594,7 +1626,7 @@ const CHEAT_KEYS = [
     host.appendChild(b);
   }
 }
-document.getElementById('cheatbtn').onclick = () => { cheatPanel.hidden = !cheatPanel.hidden; if (!cheatPanel.hidden) renderCheats(); };
+document.getElementById('cheatbtn').onclick = () => { if (openPanel(cheatPanel)) renderCheats(); };
 document.getElementById('cheatclose').onclick = () => cheatPanel.hidden = true;
 
 // --- the game's menus, drawn by the page
@@ -1622,10 +1654,10 @@ function renderMenus() {
     host.appendChild(box);
   }
 }
-document.getElementById('menubtn').onclick = () => { menuPanel.hidden = !menuPanel.hidden; if (!menuPanel.hidden) renderMenus(); };
+document.getElementById('menubtn').onclick = () => { if (openPanel(menuPanel)) renderMenus(); };
 document.getElementById('menuclose').onclick = () => menuPanel.hidden = true;
 document.getElementById('logbtn').onclick = () => document.body.classList.toggle('showlog');
-document.getElementById('saves').onclick = () => { panel.hidden = !panel.hidden; if (!panel.hidden) renderSaves(); };
+document.getElementById('saves').onclick = () => { if (openPanel(panel)) renderSaves(); };
 document.getElementById('savesclose').onclick = () => panel.hidden = true;
 document.getElementById('showall').onchange = renderSaves;
 document.getElementById('importbtn').onclick = () => document.getElementById('importfile').click();
