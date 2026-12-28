@@ -168,6 +168,8 @@ await run(`window.__lost = ''; (async () => { const rec = n => ({ path: 'x/Lost 
   __lost = [lost, full, after].join(', '); })(); true`);
 await waitFor(() => run(`__lost`), 'the three stores');
 const lost = await run(`__lost`);
+const year = await run(`(() => { document.getElementById('showall').checked = true; renderSaves(); return ''; })()`) || (await sleep(600), await run(`document.getElementById('savestable').innerText`));
+check(year.includes(new Date().getFullYear()) && !/18\d\d,/.test(year), 'the date of a stored file is the day it was stored', year.split('\n').slice(1).join(' | '));
 check(lost === 'stored, failed, stored', 'a save is stored after a lost connection and after a full disk', lost);
 
 // ---- a store that fails -----------------------------------------------------------

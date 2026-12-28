@@ -776,12 +776,12 @@ async function syncSaves() {
   const n = wasm.cw_save_scan();
   if (!n && !unsaved.length) return;
   syncing = true;
-  const recs = [];
+  const recs = [], now = Math.floor(Date.now() / 1000) + MAC_EPOCH_OFFSET;
   for (let i = 0; i < n; i++) {
     const path = dec.decode(new Uint8Array(mem.buffer, wasm.cw_save_path_ptr(i), wasm.cw_save_path_len(i)));
     recs.push({
       path, type: wasm.cw_save_type(i), creator: wasm.cw_save_creator(i), flags: wasm.cw_save_flags(i),
-      created: wasm.cw_save_created(i), modified: wasm.cw_save_modified(i),
+      created: (wasm.cw_save_created(i) >>> 0) > MAC_1984 ? wasm.cw_save_created(i) >>> 0 : now, modified: now,
       data: new Uint8Array(mem.buffer, wasm.cw_save_data_ptr(i), wasm.cw_save_data_len(i)).slice(),
       rsrc: new Uint8Array(mem.buffer, wasm.cw_save_rsrc_ptr(i), wasm.cw_save_rsrc_len(i)).slice(),
       savedAt: Date.now(),
@@ -851,18 +851,27 @@ function gameFolder() {
   const full = dec.decode(new Uint8Array(mem.buffer, wasm.cw_found_ptr(), wasm.cw_found_len()));
   return full.slice(0, full.lastIndexOf('/') + 1);
 }
-function macDate(secs) { return secs ? new Date((secs - MAC_EPOCH_OFFSET) * 1000).toLocaleString() : ''; }
+/* When a file last changed, as text. In the module a change has a serial number
+   in place of a date (`next_vfs_timestamp` in the fork), and the panel had years
+   like 1890 from it. The time a file was stored is the page's, and a date
+   before the first Macintosh is one of those numbers. */
+const MAC_1984 = 2524608000;
+function changedAt(rec) {
+  const secs = rec.modified >>> 0;
+  return rec.savedAt || (secs > MAC_1984 ? (secs - MAC_EPOCH_OFFSET) * 1000 : 0);
+}
+function changedText(rec) { const t = changedAt(rec); return t ? new Date(t).toLocaleString() : ''; }
 function kindOf(rec) { const t = typeCode(rec.type); return t === 'DelP' ? 'character' : t === 'Temp' ? 'auto-save / custom data' : t === 'pref' ? 'settings' : t; }
 const panel = document.getElementById('savespanel'), table = document.getElementById('savestable');
 async function renderSaves() {
   let recs = [];
   try { recs = await listSaves(); } catch (e) { document.getElementById('savesnote').textContent = 'store unavailable: ' + e; }
   const all = document.getElementById('showall').checked;
-  const shown = recs.filter(r => all || typeCode(r.type) === 'DelP').sort((a, b) => b.modified - a.modified);
+  const shown = recs.filter(r => all || typeCode(r.type) === 'DelP').sort((a, b) => changedAt(b) - changedAt(a));
   document.getElementById('savesnote').textContent = (gameId ? `${recs.length} file(s) for ${gameId}` : 'no game loaded yet') +
     (unsaved.length ? `. The browser could not store ${unsaved.map(r => r.path.split('/').pop()).join(', ')}, and the page is trying again` : '');
   table.innerHTML = '<tr><th>name</th><th>kind</th><th>size</th><th>modified</th><th></th></tr>' + shown.map((r, i) =>
-    `<tr><td>${macName(r.path).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</td><td>${kindOf(r)}</td><td>${(r.data.length + r.rsrc.length).toLocaleString()} B</td><td>${macDate(r.modified)}</td><td><button data-i="${i}" data-act="export">Export</button> <button data-i="${i}" data-act="delete">Delete</button></td></tr>`).join('');
+    `<tr><td>${macName(r.path).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</td><td>${kindOf(r)}</td><td>${(r.data.length + r.rsrc.length).toLocaleString()} B</td><td>${changedText(r)}</td><td><button data-i="${i}" data-act="export">Export</button> <button data-i="${i}" data-act="delete">Delete</button></td></tr>`).join('');
   table.onclick = async e => {
     const b = e.target.closest('button'); if (!b) return;
     const rec = shown[+b.dataset.i];
@@ -1774,12 +1783,12 @@ document.getElementById('importfile').addEventListener('change', async e => {
     const stored = await listSaves(), kept = [];
     const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
     for (const mb of recs) {
-      const rec = { path: (booted ? gameFolder() : 'Cythera 1.0.4 ƒ/') + mb.name.split('/').join(PATH_SLASH), type: mb.type, creator: mb.creator, flags: mb.flags, created: mb.created || now, modified: mb.modified || now, data: mb.data, rsrc: mb.rsrc, savedAt: Date.now() };
+      const rec = { path: (booted ? gameFolder() : 'Cythera 1.0.4 ƒ/') + mb.name.split('/').join(PATH_SLASH), type: mb.type, creator: mb.creator, flags: mb.flags, created: mb.created > MAC_1984 ? mb.created : now, modified: mb.modified > MAC_1984 ? mb.modified : now, data: mb.data, rsrc: mb.rsrc, savedAt: Date.now() };
       // With an older copy in place of a newer one, a person loses what they
       // played in between.
       const old = stored.find(r => r.path === rec.path);
       if (old && !(same(old.data, rec.data) && same(old.rsrc, rec.rsrc)) &&
-          !confirm(`${mb.name} is stored here already, last changed ${macDate(old.modified)}. Replace it with the one from ${f.name}, last changed ${macDate(rec.modified)}?`)) { kept.push(mb.name); continue; }
+          !confirm(`${mb.name} is stored here already, last changed ${changedText(old)}. Replace it with the one from ${f.name}, ${changedText(mb) ? 'last changed ' + changedText(mb) : 'which has no date in it'}?`)) { kept.push(mb.name); continue; }
       await putSave(rec);
       if (booted) importRecord(rec);
       say(`imported ${mb.name} (${typeCode(mb.type)}/${typeCode(mb.creator)}, ${mb.data.length}+${mb.rsrc.length} bytes)`);
