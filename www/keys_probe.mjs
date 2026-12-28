@@ -165,5 +165,10 @@ else {
   await sleep(1500);
   check(await run(`!!unditherGL && unditherGL !== window.__old && unditherOn`), 'a lost graphics context is replaced');
 }
+// ---- a quit is named as one, on the picture -------------------------------------
+await run(`gameEnded('You quit the game. Reload the page to play again.', true); true`);
+const end = await run(`(() => { const e = document.getElementById('endedtext'), r = e.getBoundingClientRect(); return [!!r.width && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, e.textContent]; })()`);
+check(end[0], 'the message at the end of a game is on the screen', end[1]);
+
 console.log(failures ? `${failures} failure(s)` : 'all passed');
 stop(); process.exit(failures ? 1 : 0);

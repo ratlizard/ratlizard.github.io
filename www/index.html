@@ -79,6 +79,13 @@
   body.showlog #logcopy { display: block; position: fixed; right: calc(10px + env(safe-area-inset-right)); bottom: calc(40dvh + 10px); z-index: 7;
     font: inherit; color: #ddd; background: #232323; border: 1px solid #3a3a3a; border-radius: 7px; padding: 5px 11px; -webkit-appearance: none; appearance: none; }
   #stage { position: relative; overflow: hidden; }
+  /* The end of a game, over its picture. The line in the bar is past the edge
+     of a phone's screen, and the desktop left by a quit is bright green. */
+  #ended { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+           padding: 20px; text-align: center; background: rgba(0,0,0,.75); color: #eee; }
+  #ended[hidden] { display: none; }
+  #ended.quit { background: #000; }
+  body.ended #hud { display: none !important; }
   #screen { transform-origin: 0 0; }
   /* The touch shell: shown only where the pointer is a finger. Two pads over
      the bottom corners of the canvas; the game's control bar sits at the
@@ -187,7 +194,7 @@
   <div class="row"><label><button id="importbtn">Import a character (.bin or .zip)</button><input type="file" id="importfile" accept=".bin,.zip,application/x-macbinary,application/zip,application/octet-stream" hidden></label></div>
   <table id="savestable"></table>
 </div>
-<div id="stage"><canvas id="screen" width="800" height="600"></canvas></div>
+<div id="stage"><canvas id="screen" width="800" height="600"></canvas><div id="ended" role="alert" hidden><div id="endedtext"></div><button id="endedreload">Reload</button></div></div>
 <div id="armed"></div>
 <div id="hud">
   <div class="pad" id="move">
@@ -2388,9 +2395,18 @@ function fastForward() {
 // game after a reload, with the sound unlocked by the first tap on it, was
 // built and set aside too; PLAYER-NOTES.md has what it took.
 let playStarted = false;
+function gameEnded(text, quit) {
+  statEl.textContent = text;
+  document.getElementById('endedtext').textContent = text;
+  document.getElementById('ended').classList.toggle('quit', !!quit);
+  document.getElementById('ended').hidden = false;
+  document.getElementById('endedreload').onclick = () => location.reload();
+  document.body.classList.add('ended');
+}
 function play() {
   if (playStarted) return;
   playStarted = true;
+  document.getElementById('ended').hidden = true; document.body.classList.remove('ended');
   document.getElementById('play').disabled = true;
   return boot().then(fastForward).then(() => {
   mode = 'play'; document.body.classList.add('playing');
@@ -2559,7 +2575,7 @@ function play() {
       steps += wasm.cw_run(Math.min(SLICE, MAX_STEPS - steps), deadline, 0);
       if (!wasm.cw_running()) { say(`guest halted${haltReason()}`); mode = null; break; }
     }
-    if (!mode) { present(); syncSaves(); statEl.textContent = 'the game has stopped. The reason is in the log'; return; }
+    if (!mode) { present(); syncSaves(); gameEnded(haltReason() ? 'The game has stopped. The reason is in the log.' : 'You quit the game. Reload the page to play again.', !haltReason()); return; }
     const guestMs = performance.now() - guestFrom;
     // Mix this frame's audio whether or not the CPU ran: a guest already at
     // the deadline returns before mixing, which on a phone that keeps up
@@ -2588,7 +2604,7 @@ function play() {
   requestAnimationFrame(frame);
 }).catch(e => {
   say('could not start: ' + (e.stack || e));
-  statEl.textContent = 'could not start. The reason is in the log';
+  gameEnded('An error in the start of the game. The reason is in the log.');
   playStarted = false; document.getElementById('play').disabled = false;
 }); }
 document.getElementById('play').onclick = () => { unlockAudio(); return play(); };
