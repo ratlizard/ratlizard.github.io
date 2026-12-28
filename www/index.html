@@ -578,9 +578,23 @@ async function bootOnce() {
 // bytes, not base64. The type codes classify the list: DelP is a character,
 // Temp the auto-save and custom data, pref the settings.
 const SAVE_DB = 'cythera-saves';
+/* The one connection of the page. On an iPhone it can be lost while the page is
+   in the background. Every later use of it is an error, so no save was stored
+   after that until a reload. A connection that closes or fails is forgotten
+   here and the next use opens another. */
 let dbPromise = null;
+/* Safari has had versions with no reply at all to an open, and the game did not
+   start. Eight seconds is the limit for the first one and half a second for
+   each after that, since the start has four of them. */
+let storeWait = 8000;
+function storeLimit(reject) {
+  return setTimeout(() => { storeWait = 500; reject(new Error('no reply from the browser’s store')); }, storeWait);
+}
+function dbForget(p) { if (dbPromise === p) dbPromise = null; }
 function db() {
-  return dbPromise || (dbPromise = new Promise((resolve, reject) => {
+  if (dbPromise) return dbPromise;
+  const p = dbPromise = new Promise((resolve, reject) => {
+    const late = storeLimit(reject);
     // Version 2 added the music store and version 3 the patch store. The
     // upgrade creates whichever stores are missing, so a browser holding an
     // older database loses nothing in it.
@@ -597,34 +611,36 @@ function db() {
         d.createObjectStore('patches', { keyPath: 'key' }).createIndex('game', 'game');
       }
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const d = req.result;
+      clearTimeout(late); storeWait = 8000;
+      if (dbPromise !== p) { d.close(); return; }
+      d.onclose = () => dbForget(p);
+      d.onversionchange = () => { dbForget(p); d.close(); };
+      resolve(d);
+    };
     req.onerror = () => reject(req.error);
-  }));
+  });
+  p.catch(() => dbForget(p));
+  return p;
 }
-function idbMusic(mode, fn) {
-  return db().then(d => new Promise((resolve, reject) => {
-    const tx = d.transaction('music', mode), st = tx.objectStore('music');
-    const out = fn(st);
+// One use of one store. A full disk ends a transaction with `abort` and no
+// `error`, and without onabort the wait for it had no end. An `error` has an
+// `abort` after it.
+async function dbUse(name, mode, fn, again = true) {
+  const p = db(), d = await p;
+  let tx;
+  try { tx = d.transaction(name, mode); }
+  catch (e) { dbForget(p); if (again) return dbUse(name, mode, fn, false); throw e; }
+  return new Promise((resolve, reject) => {
+    const out = fn(tx.objectStore(name));
     tx.oncomplete = () => resolve(out && out.result !== undefined ? out.result : out);
-    tx.onerror = () => reject(tx.error);
-  }));
+    tx.onabort = () => reject(tx.error || new Error('the browser ended the write before it was done'));
+  });
 }
-function idbPatch(mode, fn) {
-  return db().then(d => new Promise((resolve, reject) => {
-    const tx = d.transaction('patches', mode), st = tx.objectStore('patches');
-    const out = fn(st);
-    tx.oncomplete = () => resolve(out && out.result !== undefined ? out.result : out);
-    tx.onerror = () => reject(tx.error);
-  }));
-}
-function idb(mode, fn) {
-  return db().then(d => new Promise((resolve, reject) => {
-    const tx = d.transaction('files', mode), st = tx.objectStore('files');
-    const out = fn(st);
-    tx.oncomplete = () => resolve(out && out.result !== undefined ? out.result : out);
-    tx.onerror = () => reject(tx.error);
-  }));
-}
+function idbMusic(mode, fn) { return dbUse('music', mode, fn); }
+function idbPatch(mode, fn) { return dbUse('patches', mode, fn); }
+function idb(mode, fn) { return dbUse('files', mode, fn); }
 function listSaves() { return idb('readonly', st => st.index('game').getAll(gameId)); }
 function putSave(rec) { rec.key = gameId + '\u0000' + rec.path; rec.game = gameId; return idb('readwrite', st => st.put(rec)); }
 // A record is deleted by the key it was stored under, never one rebuilt from
@@ -741,6 +757,9 @@ async function syncSaves() {
   try { while (unsaved.length) { await putSave(unsaved[0]); stored.push(unsaved.shift().path.split('/').pop()); } storeFailed = false; }
   catch (e) { if (!storeFailed) say('saves: the browser could not store a file (' + e + '). The page tries again every two seconds'); storeFailed = true; }
   if (stored.length) say(`saves: stored ${stored.join(', ')}`);
+  // The log is out of sight on a phone, and a person who plays on loses the
+  // play at the next reload.
+  document.getElementById('saves').textContent = storeFailed ? 'Saves (not stored)' : 'Saves';
   syncing = false;
 }
 const saveTimer = setInterval(syncSaves, 2000);
@@ -1171,9 +1190,11 @@ function qtCache(mode, fn) {
   return new Promise((resolve, reject) => {
     let req;
     try { req = indexedDB.open(QT_DB, 1); } catch (e) { reject(e); return; }
+    const late = storeLimit(reject);
     req.onupgradeneeded = () => req.result.createObjectStore(QT_STORE);
     req.onerror = () => reject(req.error || new Error('IndexedDB unavailable'));
     req.onsuccess = () => {
+      clearTimeout(late);
       const db = req.result, tx = db.transaction(QT_STORE, mode), r = fn(tx.objectStore(QT_STORE));
       r.onsuccess = () => resolve(r.result);
       r.onerror = () => reject(r.error);

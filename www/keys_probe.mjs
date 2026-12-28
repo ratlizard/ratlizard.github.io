@@ -156,6 +156,20 @@ await run(`window.dispatchEvent(new Event('blur')); true`);
 got = await io();
 check(got === 'down 126, up 126', 'an arrow goes up when the window loses the keyboard', got);
 
+// ---- a connection to the store that is lost, and a full disk -------------------
+await run(`window.__lost = ''; (async () => { const rec = n => ({ path: 'x/Lost ' + n, type: 0x44656C50, creator: 0x44656C76, flags: 0, created: 1, modified: 2, data: new Uint8Array(9), rsrc: new Uint8Array(0) });
+  const put = n => Promise.race([putSave(rec(n)).then(() => 'stored', () => 'failed'), new Promise(r => setTimeout(r, 3000, 'no end'))]);
+  (await db()).close(); const lost = await put(1);
+  const real = IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put = function (v) { const r = real.call(this, v); this.transaction.abort(); return r; };
+  const full = await put(2); IDBObjectStore.prototype.put = real;
+  const after = await put(3);
+  for (const r of await listSaves()) if (/Lost/.test(r.path)) await deleteSave(r);
+  __lost = [lost, full, after].join(', '); })(); true`);
+await waitFor(() => run(`__lost`), 'the three stores');
+const lost = await run(`__lost`);
+check(lost === 'stored, failed, stored', 'a save is stored after a lost connection and after a full disk', lost);
+
 // ---- a store that fails -----------------------------------------------------------
 // One changed file is in the scan, and the first two stores of it fail.
 await run(`{ const real = wasm, bytes = new Uint8Array(4); let scans = 0, acks = 0; window.__acks = () => acks;
