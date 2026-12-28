@@ -1677,9 +1677,22 @@ document.getElementById('importbtn').onclick = () => document.getElementById('im
 // game's files is imported, whether it came with its AppleDouble or as a
 // .bin; anything else in it is named and left.
 const GAME_CREATOR = 0x44656C76; // 'Delv'
+// The reason a file is no import, or ''. The game's program and data file have
+// the same creator as a character. In this store they would be in place of the
+// real ones on every visit.
+function notAnImport(rec) {
+  const t = typeCode(rec.type);
+  if (t === 'DelP' && typeCode(rec.creator) === 'Delp') return 'a patch, for the Patches button';
+  if (rec.creator !== GAME_CREATOR) return `a ${t} file, not one of Cythera's`;
+  return t === 'APPL' ? "the game's program" : t === 'DelS' ? "the game's data file" : '';
+}
 async function savesFromFile(f) {
   const u8 = new Uint8Array(await f.arrayBuffer());
-  if (!isZip(u8)) return { recs: [fromMacBinary(u8)], left: [] };
+  if (!isZip(u8)) {
+    const rec = fromMacBinary(u8), why = notAnImport(rec);
+    if (why) throw new Error(`${rec.name} is ${why}`);
+    return { recs: [rec], left: [] };
+  }
   const z = await readZip(u8);
   if (!z) throw new Error(f.name + ' is not a whole zip');
   const recs = [], left = [...z.skipped];
@@ -1688,7 +1701,7 @@ async function savesFromFile(f) {
     if (e.type) rec = e;
     else { try { rec = fromMacBinary(e.data); } catch (err) {} }
     if (!rec) left.push(`"${e.path}" (no Mac file type: it lost its resource fork on the way)`);
-    else if (rec.creator !== GAME_CREATOR) left.push(`"${e.path}" (a ${typeCode(rec.type)} file, not one of Cythera's)`);
+    else if (notAnImport(rec)) left.push(`"${e.path}" (${notAnImport(rec)})`);
     else recs.push(rec);
   }
   if (!recs.length) throw new Error('nothing in ' + f.name + ' is a Cythera file' + (left.length ? ': ' + left.join(', ') : ''));
@@ -1701,15 +1714,23 @@ document.getElementById('importfile').addEventListener('change', async e => {
     if (!gameId) { note.textContent = 'press Play first, so the character goes into the right folder'; return; }
     const { recs, left } = await savesFromFile(f);
     const now = Math.floor(Date.now() / 1000) + MAC_EPOCH_OFFSET;
+    const stored = await listSaves(), kept = [];
+    const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
     for (const mb of recs) {
       const rec = { path: (booted ? gameFolder() : 'Cythera 1.0.4 ƒ/') + mb.name.split('/').join(PATH_SLASH), type: mb.type, creator: mb.creator, flags: mb.flags, created: mb.created || now, modified: mb.modified || now, data: mb.data, rsrc: mb.rsrc, savedAt: Date.now() };
+      // With an older copy in place of a newer one, a person loses what they
+      // played in between.
+      const old = stored.find(r => r.path === rec.path);
+      if (old && !(same(old.data, rec.data) && same(old.rsrc, rec.rsrc)) &&
+          !confirm(`${mb.name} is stored here already, last changed ${macDate(old.modified)}. Replace it with the one from ${f.name}, last changed ${macDate(rec.modified)}?`)) { kept.push(mb.name); continue; }
       await putSave(rec);
       if (booted) importRecord(rec);
       say(`imported ${mb.name} (${typeCode(mb.type)}/${typeCode(mb.creator)}, ${mb.data.length}+${mb.rsrc.length} bytes)`);
     }
     if (left.length) say(`import: left out of ${f.name}: ${left.join(', ')}`);
     await renderSaves();
-    if (recs.length > 1 || left.length) note.textContent = `imported ${recs.length} from ${f.name}` + (left.length ? `, left out ${left.length}` : '');
+    if (kept.length) say('import: kept the stored ' + kept.join(', '));
+    if (recs.length > 1 || left.length || kept.length) note.textContent = `imported ${recs.length - kept.length} from ${f.name}` + (left.length ? `, left out ${left.length}` : '') + (kept.length ? `, kept the stored ${kept.join(', ')}` : '');
   } catch (err) { say('import failed: ' + err.message); note.textContent = 'import failed: ' + err.message; }
 });
 // --- undither -----------------------------------------------------------------

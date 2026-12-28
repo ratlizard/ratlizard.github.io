@@ -45,7 +45,7 @@ ctx.say = m => said.push(m);
 vm.runInContext('const dec = new TextDecoder();\n' + [
   'const MUSIC_ANY', 'async function inflateRaw', 'function isZip', 'function appleDoubleParts',
   'async function readZip', 'function fromMacBinary', 'function toMacBinary', 'const PATH_SLASH', 'function crc16',
-  'function typeCode', 'const GAME_CREATOR', 'async function savesFromFile',
+  'function typeCode', 'const GAME_CREATOR', 'function notAnImport', 'async function savesFromFile',
   'function unwrapPatch(', 'async function unwrapPatchFile',
 ].map(lift).join('\n') + '\nthis.api = { readZip, savesFromFile, unwrapPatchFile, toMacBinary, typeCode };', ctx);
 const { savesFromFile, unwrapPatchFile, toMacBinary, typeCode } = ctx.api;
@@ -152,6 +152,12 @@ else {
   try { await savesFromFile(asFile('cut.bin', bin.slice(0, bin.length - 100))); } catch (e) { msg = e.message; }
   if (!/cut short/.test(msg)) fail('a file cut short', msg || 'it was imported');
   else ok('a file cut short is rejected', msg);
+  for (const [what, type, creator, why] of [['a TEXT file', 0x54455854, 0x74747874, /not one of Cythera's/], ['Cythera Data', 0x44656C53, 0x44656C76, /data file/], ['the program', 0x4150504C, 0x44656C76, /program/], ['a patch', 0x44656C50, 0x44656C70, /Patches/]]) {
+    msg = '';
+    try { await savesFromFile(asFile('b.bin', toMacBinary({ ...rec, type, creator }))); } catch (e) { msg = e.message; }
+    if (!why.test(msg)) fail(what + ' as a character', msg || 'it was imported');
+    else ok(what + ' as a character is rejected', msg);
+  }
 }
 
 // ---- the Pumpkin Patch, zipped ---------------------------------------------

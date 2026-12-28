@@ -114,6 +114,19 @@ await run(`document.getElementById('musicclose').click(); true`);
 await run(`document.getElementById('play').click(); true`);
 await waitFor(() => run(`document.body.classList.contains('playing') && screenLit > 0.5`), 'the start board');
 await sleep(3000);
+// ---- an older copy of a stored character ------------------------------------
+// The question comes for a copy that is different, and Cancel leaves the stored one.
+await run(`window.__asked = []; window.__yes = false; window.confirm = q => { __asked.push(q); return __yes; };
+  window.__bring = async n => { const rec = { path: 'x/Probe Twice', type: 0x44656C50, creator: 0x44656C76, flags: 0, created: 3000000000, modified: 3000000000 + n, data: new Uint8Array(300).fill(n), rsrc: new Uint8Array(0) };
+    const dt = new DataTransfer(); dt.items.add(new File([toMacBinary(rec)], 'twice.bin'));
+    const i = document.getElementById('importfile'); i.files = dt.files; i.dispatchEvent(new Event('change'));
+    await new Promise(r => setTimeout(r, 500));
+    const s = (await listSaves()).find(r => /Probe Twice$/.test(r.path)); return (s ? s.data[0] : 'none') + ' after ' + __asked.length; }; true`);
+await run(`window.__twice = ''; (async () => { const t = [await __bring(9), await __bring(9), await __bring(5)]; __yes = true; __twice = [...t, await __bring(5)].join(' | ');
+  for (const r of await listSaves()) if (/Probe Twice$/.test(r.path)) await deleteSave(r); })(); true`);
+await waitFor(() => run(`!!__twice`), 'the four imports');
+const twice = await run(`__twice`);
+check(twice === '9 after 0 | 9 after 0 | 9 after 1 | 5 after 2', 'a different copy of a stored character is a question first', twice);
 await run(`window.__io = []; { const real = wasm; wasm = { ...real,
   cw_key_down: (k, c) => { __io.push('down ' + k); return real.cw_key_down(k, c); },
   cw_key_up: (k, c) => { __io.push('up ' + k); return real.cw_key_up(k, c); } }; } true`);
