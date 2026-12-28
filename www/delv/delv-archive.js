@@ -319,6 +319,11 @@ function extractDelverArchive(bytes, opts) {
       found.push({ entry: e, data, info: d, rsrc: () => { try { return stuffItFork(buf, e, 'rsrc'); } catch (err) { return null; } } });
     }
     if (failedEntries.length) notes.push('in the ' + where + ', could not decompress ' + failedEntries.join(', '));
+    // Two of the add-ons are an application alone, which is a resource fork
+    // and an empty data fork, so the loop above has nothing to note for them
+    // and the message was only "read as-is" (28 December 2026).
+    const files = arc.entries.filter(e => !e.isFolder);
+    if (files.length && !files.some(e => e.dataLen)) notes.push('only resource forks in the ' + where + ' (' + files.map(e => '"' + e.name + '"').join(', ') + ')');
     return pickContained(found, where, opts.pick);
   };
   const bare = fromStuffIt(bytes, '');
