@@ -45,7 +45,7 @@ ctx.say = m => said.push(m);
 vm.runInContext('const dec = new TextDecoder();\n' + [
   'const MUSIC_ANY', 'async function inflateRaw', 'function isZip', 'function appleDoubleParts',
   'async function readZip', 'function fromMacBinary', 'function toMacBinary', 'const PATH_SLASH', 'function crc16',
-  'function typeCode', 'const GAME_CREATOR', 'function notAnImport', 'async function savesFromFile',
+  'function typeCode', 'const GAME_CREATOR', 'function notAnImport', 'function damagedCharacter', 'async function savesFromFile',
   'function unwrapPatch(', 'async function unwrapPatchFile',
 ].map(lift).join('\n') + '\nthis.api = { readZip, savesFromFile, unwrapPatchFile, toMacBinary, typeCode };', ctx);
 const { savesFromFile, unwrapPatchFile, toMacBinary, typeCode } = ctx.api;
@@ -138,7 +138,11 @@ else {
 // December 2026 has its name in UTF-8.
 {
   const slash = String.fromCharCode(0xF02F);
-  const rec = { path: `x/Zoé ${slash} Bob`, type: 0x44656C50, creator: 0x44656C76, flags: 0x0100, created: 1, modified: 2, data: new Uint8Array(300).fill(7), rsrc: new Uint8Array(50).fill(9) };
+  // The smallest file with a table of characters.
+  const character = n => { const d = new Uint8Array(4224 + 16384).fill(0), v = new DataView(d.buffer); d[0] = n;
+    v.setUint32(0x80, 0x80); v.setUint32(0x84, 2048); v.setUint32(0x88 + 0xEF * 8, 2176); v.setUint32(0x8C + 0xEF * 8, 2048);
+    v.setUint32(2176 + 9 * 8, 4224); v.setUint32(2180 + 9 * 8, 16384); return d; };
+  const rec = { path: `x/Zoé ${slash} Bob`, type: 0x44656C50, creator: 0x44656C76, flags: 0x0100, created: 1, modified: 2, data: character(7), rsrc: new Uint8Array(50).fill(9) };
   const bin = toMacBinary(rec), name = [...bin.subarray(2, 2 + bin[1])];
   const back = (await savesFromFile(asFile('a.bin', bin))).recs[0];
   if (name[2] !== 0x8E || name.length !== 9 || back.name !== 'Zoé / Bob') fail('an accented name', `${name} came back as ${back.name}`);
@@ -152,6 +156,11 @@ else {
   try { await savesFromFile(asFile('cut.bin', bin.slice(0, bin.length - 100))); } catch (e) { msg = e.message; }
   if (!/cut short/.test(msg)) fail('a file cut short', msg || 'it was imported');
   else ok('a file cut short is rejected', msg);
+  const empty = rec.data.slice(); empty.fill(0, 2176);
+  msg = '';
+  try { await savesFromFile(asFile('lost.bin', toMacBinary({ ...rec, data: empty }))); } catch (e) { msg = e.message; }
+  if (!/damaged/.test(msg)) fail('a character with its last part zeroed', msg || 'it was imported');
+  else ok('a character with its last part zeroed is rejected', msg);
   for (const [what, type, creator, why] of [['a TEXT file', 0x54455854, 0x74747874, /not one of Cythera's/], ['Cythera Data', 0x44656C53, 0x44656C76, /data file/], ['the program', 0x4150504C, 0x44656C76, /program/], ['a patch', 0x44656C50, 0x44656C70, /Patches/]]) {
     msg = '';
     try { await savesFromFile(asFile('b.bin', toMacBinary({ ...rec, type, creator }))); } catch (e) { msg = e.message; }

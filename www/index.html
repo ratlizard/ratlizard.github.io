@@ -1752,10 +1752,18 @@ function notAnImport(rec) {
   if (rec.creator !== GAME_CREATOR) return `a ${t} file, not one of Cythera's`;
   return t === 'APPL' ? "the game's program" : t === 'DelS' ? "the game's data file" : '';
 }
+// A character file with its last part missing has no table of characters. With
+// one of those open, the story is back at its start and the file is written
+// over.
+function damagedCharacter(rec) {
+  if (typeCode(rec.type) !== 'DelP') return '';
+  const arc = openDelverArchive(rec.data);
+  return arc && (getResourceBytes(arc, 0xF009) || []).length ? '' : 'damaged, with no characters left in it';
+}
 async function savesFromFile(f) {
   const u8 = new Uint8Array(await f.arrayBuffer());
   if (!isZip(u8)) {
-    const rec = fromMacBinary(u8), why = notAnImport(rec);
+    const rec = fromMacBinary(u8), why = notAnImport(rec) || damagedCharacter(rec);
     if (why) throw new Error(`${rec.name} is ${why}`);
     return { recs: [rec], left: [] };
   }
@@ -1767,7 +1775,7 @@ async function savesFromFile(f) {
     if (e.type) rec = e;
     else { try { rec = fromMacBinary(e.data); } catch (err) {} }
     if (!rec) left.push(`"${e.path}" (no Mac file type: it lost its resource fork on the way)`);
-    else if (notAnImport(rec)) left.push(`"${e.path}" (${notAnImport(rec)})`);
+    else if (notAnImport(rec) || damagedCharacter(rec)) left.push(`"${e.path}" (${notAnImport(rec) || damagedCharacter(rec)})`);
     else recs.push(rec);
   }
   if (!recs.length) throw new Error('nothing in ' + f.name + ' is a Cythera file' + (left.length ? ': ' + left.join(', ') : ''));

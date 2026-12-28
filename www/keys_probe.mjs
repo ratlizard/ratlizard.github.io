@@ -117,7 +117,10 @@ await sleep(3000);
 // ---- an older copy of a stored character ------------------------------------
 // The question comes for a copy that is different, and Cancel leaves the stored one.
 await run(`window.__asked = []; window.__yes = false; window.confirm = q => { __asked.push(q); return __yes; };
-  window.__bring = async n => { const rec = { path: 'x/Probe Twice', type: 0x44656C50, creator: 0x44656C76, flags: 0, created: 3000000000, modified: 3000000000 + n, data: new Uint8Array(300).fill(n), rsrc: new Uint8Array(0) };
+  const character = n => { const d = new Uint8Array(4224 + 16384).fill(0), v = new DataView(d.buffer); d[0] = n;
+    v.setUint32(0x80, 0x80); v.setUint32(0x84, 2048); v.setUint32(0x88 + 0xEF * 8, 2176); v.setUint32(0x8C + 0xEF * 8, 2048);
+    v.setUint32(2176 + 9 * 8, 4224); v.setUint32(2180 + 9 * 8, 16384); return d; };
+  window.__bring = async n => { const rec = { path: 'x/Probe Twice', type: 0x44656C50, creator: 0x44656C76, flags: 0, created: 3000000000, modified: 3000000000 + n, data: character(n), rsrc: new Uint8Array(0) };
     const dt = new DataTransfer(); dt.items.add(new File([toMacBinary(rec)], 'twice.bin'));
     const i = document.getElementById('importfile'); i.files = dt.files; i.dispatchEvent(new Event('change'));
     await new Promise(r => setTimeout(r, 500));
