@@ -899,13 +899,18 @@ function midiRead(bytes) {
   const format = u16be(bytes, 8), ntrk = u16be(bytes, 10), division = u16be(bytes, 12);
   if (format > 1) throw new Error('unreadable MIDI file (format ' + format + ', and only 0 and 1 are read)');
   if (division & 0x8000) throw new Error('unreadable MIDI file (timed in SMPTE frames, and only beats are read)');
+  // Zero ticks to a beat is a time of infinity, and the rest before such a note
+  // is a loop with no end in qtmaWrite.
+  if (!division) throw new Error('unreadable MIDI file (0 ticks to a beat)');
   const raw = [], tempos = [];
   let o = 8 + u32be(bytes, 4), order = 0;
   for (let t = 0; t < ntrk && o + 8 <= bytes.length; t++) {
     const len = u32be(bytes, o + 4), end = Math.min(bytes.length, o + 8 + len);
     if (fourcc(bytes, o) !== 'MTrk') { o = end; continue; }
     let p = o + 8, tick = 0, status = 0;
-    const vlq = () => { let v = 0, b; do { if (p >= end) throw new Error('a MIDI track ends inside a number'); b = bytes[p++]; v = v * 128 + (b & 0x7F); } while (b & 0x80); return v; };
+    // A number is four bytes at most in the MIDI standard. A longer one is
+    // damage, and as a time it is as bad as infinity.
+    const vlq = () => { let v = 0, b, n = 0; do { if (p >= end) throw new Error('a MIDI track ends inside a number'); if (++n > 4) throw new Error('a MIDI track has a number of more than four bytes'); b = bytes[p++]; v = v * 128 + (b & 0x7F); } while (b & 0x80); return v; };
     while (p < end) {
       tick += vlq();
       let b = bytes[p];
