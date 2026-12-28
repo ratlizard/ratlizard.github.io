@@ -224,7 +224,7 @@
   <div class="row"><label><input type="checkbox" id="qtmusic" checked> Play the Game's Music on QuickTime's Instruments</label> <span id="qtnote" class="dim"></span></div>
   <div class="row dim">The game's tunes hold notes, not sound. QuickTime played them on a set of sampled instruments, which this page fetches from archive.org's copy of the QuickTime 3 CD (a single download of 7 MB). The built-in instruments play until the download is done. If the fetch fails, choose <code>QUICKTIM.EXE</code> or <code>QuickTimeMusicalInstruments.qtx</code> below.</div>
   <div class="row"><label><button id="musicfilebtn">Choose a zip, .mid or .wav</button><input type="file" id="musicfile" accept=".zip,.mid,.midi,.wav,.exe,.qtx" multiple hidden></label></div>
-  <div class="row"><select id="musicsource"></select> <a id="musicdownload" class="linkbtn" target="_blank" rel="noopener">Download</a> <button id="musicfetch">Fetch</button></div>
+  <div class="row"><select id="musicsource" aria-label="Where to get tunes"></select> <a id="musicdownload" class="linkbtn" target="_blank" rel="noopener">Download</a> <button id="musicfetch">Fetch</button></div>
   <div class="row"><input id="musicurl" type="url" placeholder="https://… any other zip"> <button id="musicload">Fetch</button></div>
   <div class="row" id="musicnews" role="status" hidden></div>
   <div class="row dim">cytheraguides.com does not allow another site to read its files, so Fetch fails there. <b>Download</b> opens the chosen set in a new tab. Save it, then use <b>Choose a zip</b> above. Fetch stays for a site that does allow it.</div>
