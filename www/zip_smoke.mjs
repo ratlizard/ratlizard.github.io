@@ -44,7 +44,7 @@ const said = [];
 ctx.say = m => said.push(m);
 vm.runInContext('const dec = new TextDecoder();\n' + [
   'const MUSIC_ANY', 'async function inflateRaw', 'function isZip', 'function appleDoubleParts',
-  'async function readZip', 'function fromMacBinary', 'function toMacBinary', 'function crc16',
+  'async function readZip', 'function fromMacBinary', 'function toMacBinary', 'const PATH_SLASH', 'function crc16',
   'function typeCode', 'const GAME_CREATOR', 'async function savesFromFile',
   'function unwrapPatch(', 'async function unwrapPatchFile',
 ].map(lift).join('\n') + '\nthis.api = { readZip, savesFromFile, unwrapPatchFile, toMacBinary, typeCode };', ctx);
@@ -130,6 +130,28 @@ else {
     if (!/checksum/.test(msg)) fail('corrupt zip', msg ? 'rejected for the wrong reason: ' + msg : 'a corrupted entry was imported');
     else ok('a corrupted entry fails its checksum', msg);
   } finally { rmSync(tmp, { recursive: true, force: true }); }
+}
+
+// ---- names, and a file cut short ------------------------------------------
+// A name with an accent is one byte a letter in a MacBinary, as on a Mac, and
+// a slash in one is U+F02F in the module's paths. A file exported before 28
+// December 2026 has its name in UTF-8.
+{
+  const slash = String.fromCharCode(0xF02F);
+  const rec = { path: `x/Zoé ${slash} Bob`, type: 0x44656C50, creator: 0x44656C76, flags: 0x0100, created: 1, modified: 2, data: new Uint8Array(300).fill(7), rsrc: new Uint8Array(50).fill(9) };
+  const bin = toMacBinary(rec), name = [...bin.subarray(2, 2 + bin[1])];
+  const back = (await savesFromFile(asFile('a.bin', bin))).recs[0];
+  if (name[2] !== 0x8E || name.length !== 9 || back.name !== 'Zoé / Bob') fail('an accented name', `${name} came back as ${back.name}`);
+  else ok('an accent and a slash in a name are the same after an export', back.name);
+  const old = bin.slice(), utf = new TextEncoder().encode('Zoé');
+  old[1] = utf.length; old.set(utf, 2);
+  const was = (await savesFromFile(asFile('old.bin', old))).recs[0];
+  if (was.name !== 'Zoé') fail('an older export', `came back as ${was.name}`);
+  else ok('an older export with its name in UTF-8 imports', was.name);
+  let msg = '';
+  try { await savesFromFile(asFile('cut.bin', bin.slice(0, bin.length - 100))); } catch (e) { msg = e.message; }
+  if (!/cut short/.test(msg)) fail('a file cut short', msg || 'it was imported');
+  else ok('a file cut short is rejected', msg);
 }
 
 // ---- the Pumpkin Patch, zipped ---------------------------------------------

@@ -20,7 +20,7 @@
 //
 // Usage: node pinch_probe.mjs [game.sit]
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -43,8 +43,13 @@ for (const [what, path] of [['Google Chrome', CHROME], ['the built module', join
 const PORT = 8753, CDP = 9353;
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'],
   { cwd: here, stdio: 'ignore' });
+// A new profile each run. In an old one Chrome has the last run's page in its
+// cache and its files in the store, so a run on another checkout's page was a
+// run on the last one (28 December 2026).
+const profile = join(process.env.TMPDIR || '/tmp', 'cw-pinch-probe');
+rmSync(profile, { recursive: true, force: true });
 const browser = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${CDP}`,
-  '--user-data-dir=' + join(process.env.TMPDIR || '/tmp', 'cw-pinch-probe'),
+  '--user-data-dir=' + profile,
   '--no-first-run', '--no-default-browser-check', '--disable-gpu',
   '--autoplay-policy=no-user-gesture-required', 'about:blank'], { stdio: 'ignore' });
 const stop = () => { browser.kill('SIGKILL'); server.kill('SIGKILL'); };

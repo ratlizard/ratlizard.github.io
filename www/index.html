@@ -388,7 +388,8 @@ async function getGame() {
       else say(`${url}: ${res.status}`);
       continue;
     }
-    gameBytes = new Uint8Array(await res.arrayBuffer());
+    // A download that stops partway goes on to the next source too.
+    try { gameBytes = new Uint8Array(await res.arrayBuffer()); } catch (e) { say(`${url}: ${e.message}`); continue; }
     gameId = store || url.replace(/^https?:\/\//, '').replace(/[^A-Za-z0-9._-]+/g, '_');
     say(`game fetched from ${url}: ${gameBytes.length} bytes in ${(performance.now() - t0).toFixed(0)} ms`);
     return gameBytes;
@@ -695,11 +696,14 @@ function withMapOnScreen(recs, sw, sh) {
   say(`map: ${saved ? 'moved the saved map position' : 'set the map position'} to ${rect[1]},${rect[0]}, with its frame on the ${sw}x${sh} screen`);
   return prefs ? recs.map(r => r === prefs ? rec : r) : recs.concat(rec);
 }
-let syncing = false;
+// `unsaved` is the list of files not in the browser's store so far. A change is
+// in one scan of the module only, so until 28 December 2026 a failed store (a
+// full disk, a private window) lost it. The list is tried again every scan.
+let syncing = false, unsaved = [], storeFailed = false;
 async function syncSaves() {
   if (!booted || syncing) return;
   const n = wasm.cw_save_scan();
-  if (!n) return;
+  if (!n && !unsaved.length) return;
   syncing = true;
   const recs = [];
   for (let i = 0; i < n; i++) {
@@ -712,9 +716,12 @@ async function syncSaves() {
       savedAt: Date.now(),
     });
   }
-  wasm.cw_save_ack();
-  try { for (const rec of recs) await putSave(rec); say(`saves: stored ${recs.map(r => r.path.split('/').pop()).join(', ')}`); }
-  catch (e) { say('saves: store failed: ' + e); }
+  if (n) wasm.cw_save_ack();
+  unsaved = unsaved.filter(u => !recs.some(r => r.path === u.path)).concat(recs);
+  const stored = [];
+  try { while (unsaved.length) { await putSave(unsaved[0]); stored.push(unsaved.shift().path.split('/').pop()); } storeFailed = false; }
+  catch (e) { if (!storeFailed) say('saves: the browser could not store a file (' + e + '). The page tries again every two seconds'); storeFailed = true; }
+  if (stored.length) say(`saves: stored ${stored.join(', ')}`);
   syncing = false;
 }
 const saveTimer = setInterval(syncSaves, 2000);
@@ -723,14 +730,20 @@ window.addEventListener('pagehide', syncSaves);
 
 // MacBinary II: one file with both forks and the Finder info in it, which is
 // what a character file needs to survive a trip through mail or Files.
+// A slash in a Mac file name is U+F02F in the module's paths, where "/" is
+// between folders (VFS_HFS_LITERAL_SLASH in the fork).
+const PATH_SLASH = String.fromCharCode(0xF02F);
 function crc16(bytes) { let c = 0; for (const b of bytes) { c ^= b << 8; for (let i = 0; i < 8; i++) c = (c & 0x8000) ? ((c << 1) ^ 0x1021) & 0xffff : (c << 1) & 0xffff; } return c; }
 // Not `fourcc`: grimoire's mac-bytes.js, loaded before this script, defines a
 // fourcc(bytes, offset) that its StuffIt, BinHex and MacBinary readers call,
 // and a function declared here under the same name replaced it for all of
 // them -- with that in place the Patches panel did not recognise a .sit.
 function typeCode(n) { return String.fromCharCode(n >>> 24 & 255, n >>> 16 & 255, n >>> 8 & 255, n & 255); }
+function macName(path) { return path.split('/').pop().split(PATH_SLASH).join('/'); }
 function toMacBinary(rec) {
-  const name = new TextEncoder().encode(rec.path.split('/').pop()).slice(0, 63);
+  // A Mac's file names are Mac Roman. In UTF-8 a name with an accent was wrong
+  // on a Mac and in grimoire.
+  const name = encodeMacRoman(macName(rec.path)).slice(0, 63);
   const pad = n => (n + 127) & ~127;
   const out = new Uint8Array(128 + pad(rec.data.length) + pad(rec.rsrc.length));
   const dv = new DataView(out.buffer);
@@ -747,9 +760,13 @@ function toMacBinary(rec) {
 function fromMacBinary(u8) {
   if (u8.length < 128 || u8[0] !== 0 || u8[74] !== 0 || u8[82] !== 0 || u8[1] < 1 || u8[1] > 63) throw new Error('not a MacBinary file');
   const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
-  const name = dec.decode(u8.subarray(2, 2 + u8[1]));
+  // UTF-8 is for the files exported here before 28 December 2026.
+  const nameBytes = u8.subarray(2, 2 + u8[1]);
+  let name;
+  try { name = new TextDecoder('utf-8', { fatal: true }).decode(nameBytes); } catch (e) { name = decodeMacRoman(nameBytes); }
   const dataLen = dv.getUint32(83), rsrcLen = dv.getUint32(87);
   const pad = n => (n + 127) & ~127;
+  if (128 + (rsrcLen ? pad(dataLen) + rsrcLen : dataLen) > u8.length) throw new Error(`${name} is cut short, so part of it is missing`);
   const data = u8.slice(128, 128 + dataLen), rsrc = u8.slice(128 + pad(dataLen), 128 + pad(dataLen) + rsrcLen);
   return { name, type: dv.getUint32(65), creator: dv.getUint32(69), flags: (u8[73] << 8) | u8[101], created: dv.getUint32(91), modified: dv.getUint32(95), data, rsrc };
 }
@@ -768,16 +785,18 @@ async function renderSaves() {
   try { recs = await listSaves(); } catch (e) { document.getElementById('savesnote').textContent = 'store unavailable: ' + e; }
   const all = document.getElementById('showall').checked;
   const shown = recs.filter(r => all || typeCode(r.type) === 'DelP').sort((a, b) => b.modified - a.modified);
-  document.getElementById('savesnote').textContent = gameId ? `${recs.length} file(s) for ${gameId}` : 'no game loaded yet';
+  document.getElementById('savesnote').textContent = (gameId ? `${recs.length} file(s) for ${gameId}` : 'no game loaded yet') +
+    (unsaved.length ? `. The browser could not store ${unsaved.map(r => r.path.split('/').pop()).join(', ')}, and the page is trying again` : '');
   table.innerHTML = '<tr><th>name</th><th>kind</th><th>size</th><th>modified</th><th></th></tr>' + shown.map((r, i) =>
-    `<tr><td>${r.path.split('/').pop().replace(/</g, '&lt;')}</td><td>${kindOf(r)}</td><td>${(r.data.length + r.rsrc.length).toLocaleString()} B</td><td>${macDate(r.modified)}</td><td><button data-i="${i}" data-act="export">Export</button> <button data-i="${i}" data-act="delete">Delete</button></td></tr>`).join('');
+    `<tr><td>${macName(r.path).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</td><td>${kindOf(r)}</td><td>${(r.data.length + r.rsrc.length).toLocaleString()} B</td><td>${macDate(r.modified)}</td><td><button data-i="${i}" data-act="export">Export</button> <button data-i="${i}" data-act="delete">Delete</button></td></tr>`).join('');
   table.onclick = async e => {
     const b = e.target.closest('button'); if (!b) return;
     const rec = shown[+b.dataset.i];
     if (b.dataset.act === 'export') {
       const blob = new Blob([toMacBinary(rec)], { type: 'application/x-macbinary' });
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = rec.path.split('/').pop() + '.bin'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    } else if (confirm(`Delete the stored copy of ${rec.path.split('/').pop()}? The running game still has its copy until the page reloads.`)) {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = macName(rec.path).replace(/\//g, '-') + '.bin'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    } else if (confirm(`Delete the stored copy of ${macName(rec.path)}? It is still in the running game until you reload the page.`)) {
+      unsaved = unsaved.filter(u => u.path !== rec.path);
       await deleteSave(rec); renderSaves();
     }
   };
@@ -1027,7 +1046,8 @@ async function installMusicFile(checksum, label, bytes, store) {
   const kind = installTuneBytes(checksum, payload);
   if (kind) { qt.user.add(checksum >>> 0); qt.installed.delete(checksum >>> 0); }
   if (store && kind) {
-    try { await putMusic({ checksum, name: label, kind, bytes: payload }); }
+    // The record is filed under the game's id, which is null until the game is fetched.
+    try { if (!gameId) await getGame(); await putMusic({ checksum, name: label, kind, bytes: payload }); }
     catch (e) { say('music: could not store ' + label + ': ' + e); }
   }
   return kind;
@@ -1525,7 +1545,7 @@ document.getElementById('cheatenable').onclick = async () => {
   say('cheats: cheat bit set in the stored preferences, reloading so the game reads it at launch');
   // The running game would write its copy back over ours within two
   // seconds, so leave before the next scan.
-  clearInterval(saveTimer);
+  clearInterval(saveTimer); syncing = true;
   location.reload();
 };
 function optionChar(macKey, ch, shift) {
@@ -1636,11 +1656,11 @@ document.getElementById('importfile').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return; e.target.value = '';
   const note = document.getElementById('savesnote');
   try {
-    if (!gameId) { say('load the game first, so the character goes into the right folder'); return; }
+    if (!gameId) { note.textContent = 'press Play first, so the character goes into the right folder'; return; }
     const { recs, left } = await savesFromFile(f);
     const now = Math.floor(Date.now() / 1000) + MAC_EPOCH_OFFSET;
     for (const mb of recs) {
-      const rec = { path: (booted ? gameFolder() : 'Cythera 1.0.4 ƒ/') + mb.name, type: mb.type, creator: mb.creator, flags: mb.flags, created: mb.created || now, modified: mb.modified || now, data: mb.data, rsrc: mb.rsrc, savedAt: Date.now() };
+      const rec = { path: (booted ? gameFolder() : 'Cythera 1.0.4 ƒ/') + mb.name.split('/').join(PATH_SLASH), type: mb.type, creator: mb.creator, flags: mb.flags, created: mb.created || now, modified: mb.modified || now, data: mb.data, rsrc: mb.rsrc, savedAt: Date.now() };
       await putSave(rec);
       if (booted) importRecord(rec);
       say(`imported ${mb.name} (${typeCode(mb.type)}/${typeCode(mb.creator)}, ${mb.data.length}+${mb.rsrc.length} bytes)`);
@@ -1692,6 +1712,15 @@ function makeUndither() {
   const glCanvas = document.createElement('canvas');
   const gl = glCanvas.getContext('webgl', { alpha: false, antialias: false, depth: false, preserveDrawingBuffer: true });
   if (!gl) return null;
+  // The graphics context can be lost while the page is in the background on a
+  // phone. Every later draw was empty and the screen stood still until a
+  // reload. Here a new one is made, with the plain screen until then.
+  glCanvas.addEventListener('webglcontextlost', () => {
+    if (!unditherGL || unditherGL.canvas !== glCanvas) return;
+    unditherGL = null;
+    say('undither: the graphics context was lost, so a new one is being made');
+    if (unditherOn) setTimeout(() => { if (unditherOn && !unditherGL) setUndither(true); }, 500);
+  });
   const VS = `attribute vec2 a_position; varying vec2 v_texCoord;
     void main() { v_texCoord = a_position * 0.5 + 0.5; gl_Position = vec4(a_position, 0.0, 1.0); }`;
   // An out-of-range neighbour is left out of the count, as grimoire does,
@@ -2498,6 +2527,7 @@ function play() {
       steps += wasm.cw_run(Math.min(SLICE, MAX_STEPS - steps), deadline, 0);
       if (!wasm.cw_running()) { say(`guest halted${haltReason()}`); mode = null; break; }
     }
+    if (!mode) { present(); syncSaves(); statEl.textContent = 'the game has stopped. The reason is in the log'; return; }
     const guestMs = performance.now() - guestFrom;
     // Mix this frame's audio whether or not the CPU ran: a guest already at
     // the deadline returns before mixing, which on a phone that keeps up
@@ -2526,6 +2556,7 @@ function play() {
   requestAnimationFrame(frame);
 }).catch(e => {
   say('could not start: ' + (e.stack || e));
+  statEl.textContent = 'could not start. The reason is in the log';
   playStarted = false; document.getElementById('play').disabled = false;
 }); }
 document.getElementById('play').onclick = () => { unlockAudio(); return play(); };
@@ -2776,8 +2807,12 @@ for (const [code, k] of Object.entries(MAC_KEY)) {
   if (/^Digit[0-9]$/.test(code)) CHAR_KEY[code[5]] = k;
 }
 Object.assign(CHAR_KEY, { ' ': 0x31, '-': 0x1B, '=': 0x18, '[': 0x21, ']': 0x1E, '\\': 0x2A, ';': 0x29, "'": 0x27, ',': 0x2B, '.': 0x2F, '/': 0x2C, '`': 0x32 });
-function typeChar(ch) {
+// A phone's keyboard types a curly apostrophe for a straight one and a long
+// dash for two hyphens. The game's text is in the plain ones.
+const PLAIN_CHAR = { '‘': "'", '’': "'", '“': '"', '”': '"', '–': '-', '—': '-' };
+function typeChar(typed) {
   if (!booted) return;
+  const ch = PLAIN_CHAR[typed] || typed;
   const c = ch.charCodeAt(0); if (c > 126) return;
   const k = CHAR_KEY[ch.toLowerCase()] ?? 0x00;
   const shift = ch !== ch.toLowerCase() || '~!@#$%^&*()_+{}|:"<>?'.includes(ch);
@@ -2800,8 +2835,31 @@ function macChar(e) {
   if (e.key.length === 1 && e.key.charCodeAt(0) < 128) return e.key.charCodeAt(0);
   return MAC_CHAR[e.code] || 0;
 }
-window.addEventListener('keydown', e => { if (!booted || e.target.tagName === 'INPUT') return; const k = MAC_KEY[e.code]; if (k === undefined) return; e.preventDefault(); if (!e.repeat) wasm.cw_key_down(k, macChar(e)); });
-window.addEventListener('keyup', e => { if (!booted) return; const k = MAC_KEY[e.code]; if (k === undefined) return; e.preventDefault(); wasm.cw_key_up(k, macChar(e)); });
+// The keys down on a real keyboard. In the game a key repeats until its key-up,
+// and in a browser some key-ups are missing: on a Mac, those of every key
+// released while Command is down, and those of any key released in another
+// window. After Command-S the "s" went on being typed, and with an arrow held
+// through a change of window the hero walked on (28 December 2026). So a key
+// pressed with Command goes up after a tenth of a second, and every key goes
+// up when the window is no longer in front.
+const realKeys = new Map();
+function liftKey(code) {
+  const key = realKeys.get(code); if (!key) return;
+  realKeys.delete(code); wasm.cw_key_up(key[0], key[1]);
+}
+function liftRealKeys() { for (const code of [...realKeys.keys()]) liftKey(code); }
+window.addEventListener('keydown', e => {
+  if (!booted || e.target.tagName === 'INPUT') return;
+  const k = MAC_KEY[e.code]; if (k === undefined) return;
+  e.preventDefault();
+  if (e.repeat && (e.metaKey || realKeys.has(e.code))) return;
+  const c = macChar(e);
+  realKeys.set(e.code, [k, c]); wasm.cw_key_down(k, c);
+  if (e.metaKey && !/^(Meta|Shift|Alt|Control|Caps)/.test(e.code)) setTimeout(() => liftKey(e.code), 100);
+});
+window.addEventListener('keyup', e => { if (!booted || !realKeys.has(e.code)) return; e.preventDefault(); liftKey(e.code); });
+window.addEventListener('blur', liftRealKeys);
+document.addEventListener('visibilitychange', () => { if (document.hidden) liftRealKeys(); });
 
 </script>
 <style>

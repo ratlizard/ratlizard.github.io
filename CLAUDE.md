@@ -117,7 +117,9 @@ source; `undither_probe` runs the Undither button's filter in headless Chrome
 and compares its output with grimoire's own `undither()`, which it reads from
 the grimoire checkout beside this repository; `pinch_probe` drives two-finger
 gestures through Chrome's touch emulation and counts every press that reaches
-the module, so a pinch that clicks the game fails it. **Run them all after touching the page or the
+the module, so a click in the game during a pinch is a failure. `keys_probe` is
+the check of a real keyboard with some key-ups left out, as in a browser on a
+Mac, of a failed store and of a lost graphics context. **Run them all after touching the page or the
 module.** Two things the page does that are easy to break and easy to miss:
 it holds a silent looping media element open, because iOS mutes a page that
 uses only Web Audio; and it runs the guest unpaced while the screen is black

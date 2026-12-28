@@ -22,7 +22,7 @@
 //   brightness check working (grimoire's arithmetic darkens them by 7.56%).
 //   --wait 0 captures the title picture instead.
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -49,8 +49,13 @@ for (const [what, path] of [['Google Chrome', CHROME], ['the built module', join
 const PORT = 8751, CDP = 9351;
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'],
   { cwd: here, stdio: 'ignore' });
+// A new profile each run. In an old one Chrome has the last run's page in its
+// cache and its files in the store, so a run on another checkout's page was a
+// run on the last one (28 December 2026).
+const profile = join(process.env.TMPDIR || '/tmp', 'cw-undither-probe');
+rmSync(profile, { recursive: true, force: true });
 const browser = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${CDP}`,
-  '--user-data-dir=' + join(process.env.TMPDIR || '/tmp', 'cw-undither-probe'),
+  '--user-data-dir=' + profile,
   '--no-first-run', '--no-default-browser-check', '--enable-unsafe-swiftshader',
   '--autoplay-policy=no-user-gesture-required', 'about:blank'], { stdio: 'ignore' });
 const stop = () => { browser.kill('SIGKILL'); server.kill('SIGKILL'); };
