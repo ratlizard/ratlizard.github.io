@@ -84,6 +84,10 @@
   #ended { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
            padding: 20px; text-align: center; background: rgba(0,0,0,.75); color: #eee; }
   #ended[hidden] { display: none; }
+  /* What the start is waiting for, under the place of the first picture. In the
+     bar it is past the right edge of a phone. */
+  #wait { position: absolute; inset: 0; z-index: 3; display: flex; align-items: flex-end; justify-content: center; padding: 0 20px 7vh; text-align: center; color: #ddd; pointer-events: none; }
+  #wait[hidden] { display: none; }
   #ended.quit { background: #000; }
   body.ended #hud { display: none !important; }
   #screen { transform-origin: 0 0; }
@@ -197,7 +201,7 @@
   <div class="row"><label><button id="importbtn">Import a character (.bin or .zip)</button><input type="file" id="importfile" accept=".bin,.zip,application/x-macbinary,application/zip,application/octet-stream" hidden></label></div>
   <table id="savestable"></table>
 </div>
-<div id="stage"><canvas id="screen" width="800" height="600"></canvas><div id="ended" role="alert" hidden><div id="endedtext"></div><button id="endedreload">Reload</button></div></div>
+<div id="stage"><canvas id="screen" width="800" height="600"></canvas><div id="wait" role="status">Loading the player</div><div id="ended" role="alert" hidden><div id="endedtext"></div><button id="endedreload">Reload</button></div></div>
 <div id="armed"></div>
 <div id="hud">
   <div class="pad" id="move">
@@ -358,10 +362,10 @@ async function loadWasm() {
   wasm = r.instance.exports; mem = wasm.memory;
   wasm.cw_init();
   say(`wasm loaded in ${(performance.now() - t0).toFixed(0)} ms, page build ${BUILD}`);
-  statEl.textContent = '';
+  waitNote('');
   for (const id of ['play', 'saves', 'bench', 'menubtn', 'cheatbtn', 'musicbtn', 'patchbtn']) document.getElementById(id).disabled = false;
 }
-const wasmReady = loadWasm().catch(e => { say('module failed to load: ' + e); statEl.textContent = 'module failed to load'; throw e; });
+const wasmReady = loadWasm().catch(e => { say('no module, ' + e); gameEnded('The player did not load. Check the network and reload the page.'); throw e; });
 // Saves, substitute music and patches are filed under their game, and that has to outlive a change of where the game is fetched from: a
 // character must not vanish from the Saves panel because the page started
 // downloading a different copy of Cythera. Both archive.org sources below are
@@ -393,12 +397,45 @@ const GAME_SOURCES = [
   { url: 'https://archive.org/cors/cythera-installers/Cythera%20installers.sit', store: ARCHIVE_STORE },
 ];
 let gameBytes = null, gameId = null;
+function waitNote(text) {
+  statEl.textContent = text;
+  const w = document.getElementById('wait');
+  w.textContent = text; w.hidden = !text;
+}
+// A file from the network, with the count on the screen as it comes. After a
+// minute with nothing new it is an error, and the next source is next.
+const STALL_MS = 60000;
+async function download(url, label) {
+  const stop = new AbortController();
+  let timer = 0;
+  const alive = () => { clearTimeout(timer); timer = setTimeout(() => stop.abort(new Error('nothing came for a minute')), STALL_MS); };
+  const ended = new Promise((_, reject) => stop.signal.addEventListener('abort', () => reject(stop.signal.reason)));
+  ended.catch(() => {});
+  alive();
+  try {
+    const res = await Promise.race([fetch(url, { signal: stop.signal }), ended]);
+    if (!res.ok || !res.body || !res.body.getReader) return { res, bytes: res.ok ? new Uint8Array(await Promise.race([res.arrayBuffer(), ended])) : null };
+    const total = +res.headers.get('content-length') || 0, reader = res.body.getReader(), parts = [];
+    const mb = n => (n / 1048576).toFixed(1);
+    let got = 0;
+    for (;;) {
+      const { done, value } = await Promise.race([reader.read(), ended]);
+      if (done) break;
+      alive(); parts.push(value); got += value.length;
+      waitNote(`${label}, ${mb(got)}${total >= got ? ' of ' + mb(total) : ''} MB`);
+    }
+    const bytes = new Uint8Array(got);
+    let at = 0; for (const p of parts) { bytes.set(p, at); at += p.length; }
+    return { res, bytes };
+  } finally { clearTimeout(timer); }
+}
 async function getGame() {
   if (gameBytes) return gameBytes;
   for (const { url, store } of GAME_SOURCES) {
     const t0 = performance.now();
-    let res;
-    try { res = await fetch(url); } catch (e) { say(`${url}: ${e.message}`); continue; }
+    // A download that stops partway goes on to the next source too.
+    let res, bytes;
+    try { ({ res, bytes } = await download(url, 'Downloading the game')); } catch (e) { say(`${url}: ${e.message}`); continue; }
     if (!res.ok) {
       // `game.sit` beside the page is a symlink for the Node runners and is
       // not deployed, so on the live site it is always missing. That is the
@@ -407,8 +444,7 @@ async function getGame() {
       else say(`${url}: ${res.status}`);
       continue;
     }
-    // A download that stops partway goes on to the next source too.
-    try { gameBytes = new Uint8Array(await res.arrayBuffer()); } catch (e) { say(`${url}: ${e.message}`); continue; }
+    gameBytes = bytes;
     gameId = store || url.replace(/^https?:\/\//, '').replace(/[^A-Za-z0-9._-]+/g, '_');
     say(`game fetched from ${url}: ${gameBytes.length} bytes in ${(performance.now() - t0).toFixed(0)} ms`);
     return gameBytes;
@@ -535,9 +571,9 @@ function haltReason() {
 }
 async function bootOnce() {
   await wasmReady;
-  statEl.textContent = 'fetching the game…';
+  waitNote('Downloading the game');
   const bytes = await getGame();
-  statEl.textContent = 'booting…';
+  waitNote('Starting the game');
   await new Promise(r => setTimeout(r, 0)); // let the status paint
   noteHeap();
   const p = wasm.cw_alloc(bytes.length);
@@ -566,7 +602,7 @@ async function bootOnce() {
   W = wasm.cw_width(); H = wasm.cw_height();
   canvas.width = W; canvas.height = H;
   say(`booted in ${(performance.now() - t0).toFixed(0)} ms, screen ${W}x${H}, ${wasm.cw_instructions_per_tick()} instructions/tick, ${restored} save file(s) restored` + (tunes ? `, ${tunes} substitute tune(s) installed` : '') + (patched ? `, ${patched} patch(es) applied` : ''));
-  statEl.textContent = '';
+  waitNote('');
   noteHeap();
   booted = true;
 }
@@ -2422,7 +2458,7 @@ function fastForward() {
     function step() {
       const t = performance.now();
       while (done < FAST_FORWARD && performance.now() - t < 40) { done += wasm.cw_run_headless(Math.min(2_000_000, FAST_FORWARD - done)); if (!wasm.cw_running()) break; }
-      present(); statEl.textContent = `starting the game… ${(done / 1e6).toFixed(0)}M`;
+      present(); waitNote(`Starting the game, ${Math.floor(100 * done / FAST_FORWARD)}%`);
       if (done < FAST_FORWARD && wasm.cw_running()) requestAnimationFrame(step); else resolve();
     }
     step();
@@ -2441,7 +2477,7 @@ function fastForward() {
 // built and set aside too; PLAYER-NOTES.md has what it took.
 let playStarted = false;
 function gameEnded(text, quit) {
-  statEl.textContent = text;
+  waitNote(''); statEl.textContent = text;
   document.getElementById('endedtext').textContent = text;
   document.getElementById('ended').classList.toggle('quit', !!quit);
   document.getElementById('ended').hidden = false;
@@ -2454,6 +2490,7 @@ function play() {
   document.getElementById('ended').hidden = true; document.body.classList.remove('ended');
   document.getElementById('play').disabled = true;
   return boot().then(fastForward).then(() => {
+  waitNote('');
   mode = 'play'; document.body.classList.add('playing');
   clampPads();  // the pads were hidden until now, so this is the first chance to
   document.getElementById('play').hidden = true;
@@ -2649,7 +2686,7 @@ function play() {
   requestAnimationFrame(frame);
 }).catch(e => {
   say('could not start: ' + (e.stack || e));
-  gameEnded('An error in the start of the game. The reason is in the log.');
+  gameEnded(gameBytes || gameId ? 'An error in the start of the game. The reason is in the log.' : 'The game did not download. Check the network and reload the page.');
   playStarted = false; document.getElementById('play').disabled = false;
 }); }
 document.getElementById('play').onclick = () => { unlockAudio(); return play(); };
