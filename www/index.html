@@ -787,6 +787,7 @@ async function syncSaves() {
       savedAt: Date.now(),
     });
   }
+  notePlay(recs);
   if (n) wasm.cw_save_ack();
   unsaved = unsaved.filter(u => !recs.some(r => r.path === u.path)).concat(recs);
   const stored = [];
@@ -797,6 +798,36 @@ async function syncSaves() {
   // play at the next reload.
   document.getElementById('saves').textContent = storeFailed ? 'Saves (not stored)' : 'Saves';
   syncing = false;
+}
+// Closing the tab or reloading the page mid-game ends the play since the last
+// save, so there is a question first (28 December 2026). A game is open once
+// Delver Temp, its scratch file, is on the disk. A key or a click later than
+// the last character file is play with no save. Command-W and Command-R are not
+// play, and nor is a click in the bar or a panel.
+let gameOpen = false, savedPlayAt = 0, playedAt = 0, leaving = false;
+function notePlay(recs) {
+  if (!gameOpen && recs.some(r => macName(r.path) === 'Delver Temp')) { gameOpen = true; savedPlayAt = Date.now(); }
+  if (recs.some(r => typeCode(r.type) === 'DelP' && macName(r.path) !== 'Delver Temp')) savedPlayAt = Date.now();
+}
+function unsavedPlay() {
+  return gameOpen && !document.body.classList.contains('ended') && (playedAt > savedPlayAt || storeFailed);
+}
+for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, e => {
+  if (e.metaKey || e.ctrlKey || ['Meta', 'Control', 'Shift', 'Alt'].includes(e.key)) return;
+  if (!(e.target.closest && e.target.closest('#bar, .panel'))) playedAt = Date.now();
+}, true);
+window.addEventListener('beforeunload', e => {
+  if (leaving) return;
+  syncSaves();  // a save made in the last two seconds counts
+  if (!unsavedPlay()) return;
+  e.preventDefault(); e.returnValue = '';
+});
+// The page's questions about a reload, with a line about the play when there is some.
+function reloadAsked(question) {
+  syncSaves();
+  if (!confirm(question + (unsavedPlay() ? ' The last part of this game is not saved. To keep it, cancel and save in the game first.' : ''))) return false;
+  leaving = true;
+  return true;
 }
 const saveTimer = setInterval(syncSaves, 2000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) syncSaves(); });
@@ -1510,7 +1541,7 @@ async function renderPatches() {
     const b = e.target.closest('button'); if (!b) return;
     await deletePatch(recs[+b.dataset.i]);
     renderPatches();
-    if (confirm('Removed. Reload the page to play the game unpatched?')) location.reload();
+    if (reloadAsked('Removed. Reload the page to play the game unpatched?')) location.reload();
   };
 }
 document.getElementById('patchbtn').onclick = () => { if (openPanel(patchPanel)) renderPatches(); };
@@ -1535,7 +1566,7 @@ document.getElementById('patchfile').onchange = async e => {
     await putPatch({ name: unwrapped.name, bytes: unwrapped.bytes, replaced: m.replaced.length, added: m.added.length });
     note.textContent = '';
     renderPatches();
-    if (confirm(`${unwrapped.name}: ${patchChanges(m.replaced.length, m.added.length)}. Reload the page to play with it?`)) location.reload();
+    if (reloadAsked(`${unwrapped.name}: ${patchChanges(m.replaced.length, m.added.length)}. Reload the page to play with it?`)) location.reload();
   } catch (err) {
     note.textContent = String(err.message || err);
     say('patch not added: ' + (err.message || err));
@@ -1648,6 +1679,8 @@ async function renderCheats() {
 document.getElementById('cheatenable').onclick = async () => {
   const rec = await prefsRecord(); if (!rec) return;
   const ui = resourceForkFind(rec.rsrc, 'Pref', 130); if (!ui || ui.length !== 4) return;
+  if (unsavedPlay() && !reloadAsked('Reload the page now?')) return;
+  leaving = true;
   rec.rsrc = rec.rsrc.slice(); rec.rsrc[ui.offset + 3] |= 1; rec.savedAt = Date.now();
   await putSave(rec);
   say('cheats: cheat bit set in the stored preferences, reloading so the game reads it at launch');

@@ -173,6 +173,15 @@ await waitFor(() => run(`__lost`), 'the three stores');
 const lost = await run(`__lost`);
 const year = await run(`(() => { document.getElementById('showall').checked = true; renderSaves(); return ''; })()`) || (await sleep(600), await run(`document.getElementById('savestable').innerText`));
 check(year.includes(new Date().getFullYear()) && !/18\d\d,/.test(year), 'the date of a stored file is the day it was stored', year.split('\n').slice(1).join(' | '));
+// The question on the way out is for play with no save only.
+const leave = await run(`(() => {
+  const question = () => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; };
+  const out = [question()], was = [gameOpen, savedPlayAt, playedAt];
+  notePlay([{ path: 'x/Delver Temp', type: 0 }]); savedPlayAt = 1; playedAt = 0; out.push(question());
+  playedAt = 2; out.push(question());
+  notePlay([{ path: 'x/Probe', type: 0x44656C50 }]); out.push(question());
+  [gameOpen, savedPlayAt, playedAt] = was; return out.join(', '); })()`);
+check(leave === 'false, false, true, false', 'the question on the way out is for play with no save only', leave);
 check(lost === 'stored, failed, stored', 'a save is stored after a lost connection and after a full disk', lost);
 
 // ---- a store that fails -----------------------------------------------------------
