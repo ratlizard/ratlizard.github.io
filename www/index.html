@@ -405,7 +405,7 @@ function waitNote(text) {
 // A file from the network, with the count on the screen as it comes. After a
 // minute with nothing new it is an error, and the next source is next.
 const STALL_MS = 60000;
-async function download(url, label) {
+async function download(url, label, note = waitNote) {
   const stop = new AbortController();
   let timer = 0;
   const alive = () => { clearTimeout(timer); timer = setTimeout(() => stop.abort(new Error('nothing came for a minute')), STALL_MS); };
@@ -422,7 +422,7 @@ async function download(url, label) {
       const { done, value } = await Promise.race([reader.read(), ended]);
       if (done) break;
       alive(); parts.push(value); got += value.length;
-      waitNote(`${label}, ${mb(got)}${total >= got ? ' of ' + mb(total) : ''} MB`);
+      note(`${label}, ${mb(got)}${total >= got ? ' of ' + mb(total) : ''} MB`);
     }
     const bytes = new Uint8Array(got);
     let at = 0; for (const p of parts) { bytes.set(p, at); at += p.length; }
@@ -1284,9 +1284,9 @@ function qtBegin(file) {
     if (!bytes) {
       qtNote('fetching the instruments…');
       say("music: fetching QuickTime 3's instruments from archive.org (7 MB, once)");
-      const res = await fetch(QT_INSTALLER_URL);
+      const { res, bytes: b } = await download(QT_INSTALLER_URL, 'fetching the instruments', t => { if (qt.worker === w) qtNote(t); });
       if (!res.ok) throw new Error(`archive.org answered ${res.status}`);
-      bytes = new Uint8Array(await res.arrayBuffer());
+      bytes = b;
       keep = true;
     }
     const got = await qtAsk(w, { op: 'instruments', bytes });
@@ -1592,9 +1592,9 @@ async function fetchMusic(url) {
   if (!url) return;
   musicNews('fetching ' + url);
   try {
-    const res = await fetch(url);
+    const { res, bytes } = await download(url, 'fetching', t => { document.getElementById('musicnews').textContent = t; });
     if (!res.ok) { musicNews(`the server's answer was ${res.status}`); return; }
-    await acceptMusicBytes(url.split('/').pop() || 'download.zip', new Uint8Array(await res.arrayBuffer()));
+    await acceptMusicBytes(url.split('/').pop() || 'download.zip', bytes);
   } catch (e) {
     musicNews('the page could not fetch it (' + e.message + '). Download the zip, then use Choose a zip');
   }
