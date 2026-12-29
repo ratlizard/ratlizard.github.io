@@ -1,4 +1,4 @@
-// Render what the page would play to a WAV, so a change to the synthesised
+// Render the page's sound to a WAV, so a change to the synthesized
 // instruments, or a substitute tune, can be listened to rather than described.
 // Boots the module, optionally installs one substitute, plays the start-screen
 // theme on the wall-clock path for N seconds, and writes 22,050 Hz 8-bit mono

@@ -53,7 +53,7 @@ function attach(sock) {
         const msg = Buffer.concat(text).toString("utf8");
         text = [];
         let reply;
-        try { reply = JSON.parse(msg); } catch { log(`page sent ${msg.slice(0, 200)}`); continue; }
+        try { reply = JSON.parse(msg); } catch { log(`from the page: ${msg.slice(0, 200)}`); continue; }
         const done = waiting.get(reply.id);
         if (done) { waiting.delete(reply.id); done(reply); }
       }

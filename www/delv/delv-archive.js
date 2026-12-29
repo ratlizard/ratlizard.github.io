@@ -2,31 +2,28 @@
  * resources, the encryption laid over them, and the record formats stored
  * inside.
  *
- * This file, delv-graphics.js and delv-script.js were the Delver-specific half
- * of index.html's inline script, which had reached 9,800 lines. They came out
- * because at that size the code that decodes a 1999 game and the code that
- * draws a web page had become indistinguishable, and because the two delvmod
- * cross-checks -- the only things here that can distinguish a wrong decoder
- * from a right one -- had nothing to point at but "the page".
+ * This file, delv-graphics.js and delv-script.js are the Delver-specific half
+ * of index.html's script, in separate files because decoding a 1999 game and
+ * drawing a web page had become indistinguishable at 9,800 lines, and because
+ * the two delvmod cross-checks -- the only things here that can distinguish a
+ * wrong decoder from a right one -- had nothing to point at but "the page".
  *
  * THE ARCHIVE IS AN ARGUMENT. openDelverArchive(bytes) returns the open archive
- * as an object -- its bytes, its master index bounds-checked, and `derived`,
- * the tables built from it -- and every function in this tier that reads the
- * archive is given that object as its first argument: getResourceBytes(arc,
- * resid), decodeResource(arc, ...), dvmRender(arc, ...). Until 18 September
- * 2026 the two were `fileBytes` and `masterIndexGlobal`, top-level variables of
- * this file that getResourceBytes read as ambient globals, and the tables
- * memoised in this tier were module-level Maps that resetDerivedCaches() in the
- * page had to list by name; ten of them were missed at once on 16 September. A
- * table keyed to an archive now lives on that archive (derivedTable below) and
- * goes when it does, and two archives can be open at the same time, which the
- * old globals did not allow. The page's open file is `ARCHIVE` in
- * js/page-archive.js.
+ * as an object -- its bytes, its master index bounds-checked, and in `derived`
+ * everything computed once from them -- and every function in this tier that
+ * reads the archive is given that object as its first argument:
+ * getResourceBytes(arc, resid), decodeResource(arc, ...), dvmRender(arc, ...).
+ * A table keyed to an archive lives on that archive (derivedTable below) and
+ * goes when it does, and two archives can be open at the same time. Otherwise,
+ * with the bytes and the index as globals and the memoized tables as
+ * module-level Maps, a reset is a list of tables by name; ten of them were
+ * missing from that list on 16 September 2026. The page's open file is
+ * `ARCHIVE` in js/page-archive.js.
  *
  * CLASSIC SCRIPT, deliberately -- no `type="module"`, no import, no export. A
- * module is fetched with CORS, and a page opened from file:// has an opaque
- * origin, so a module would not load at all when the page is double-clicked
- * rather than served. utilities/page_scripts.mjs throws if it finds one.
+ * module is fetched with CORS, and the origin of a file:// page is opaque, so
+ * with modules the page would be dead when double-clicked rather than served.
+ * utilities/page_scripts.mjs throws if it finds one.
  *
  * LOAD ORDER: after js/mac-bytes.js, whose u16be/u32be/decodeMacRoman this
  * uses, after js/mac-containers.js and js/mac-vise.js (extractDelverArchive
@@ -62,9 +59,9 @@ function openDelverArchive(bytes) {
   return { bytes, index, derived: new Map() };
 }
 
-/* A table built from an archive, built once per archive: the second call
-   with the same key returns what the first built. With no archive (a harness
-   handing bytes straight to a decoder) the table is built and not kept. */
+/* A table for an archive, built once per archive: the second call with the
+   same key returns the table from the first. With no archive (a harness
+   handing bytes straight to a decoder) the table is built and not stored. */
 function derivedTable(arc, key, build) {
   if (!arc) return build();
   if (!arc.derived.has(key)) arc.derived.set(key, build());
@@ -135,8 +132,8 @@ function parseCompositionWord(t) {
 }
 
 // BinHex 4.0, MacBinary and AppleSingle/AppleDouble are decoded by
-// js/mac-containers.js. The retired resource fork browser page loaded it as
-// well: each page had a copy, and each had fixed a bug the other still had.
+// js/mac-containers.js, one copy for every page. With a copy in each page,
+// each was missing a bug fix that was in the other.
 
 // Where the master index is, and how long it is, per delvmod's
 // archive.load_header/load_index: an (offset,length) pair at 0x80, and the
@@ -169,21 +166,20 @@ function delverMasterIndexExtent(bytes) {
 // shape delvmod's load_header/load_index walks, and it is what distinguishes a
 // data fork from a resource fork, from BinHex ASCII, from an unrelated file.
 //
-// It used to demand eight populated subindexes as well, which was a count
-// standing in for a check. The shipped Cythera Data has 34, so eight looked
-// safe; a Cythera SAVED GAME has six (the party's records, its combat-AI
-// scripts, the prop list of the zone the player stands in, one portrait, and
-// two subindexes the scenario never has), and a patch file -- Magpie's Pumpkin
-// Patch, twelve tile sheets -- has two. Every one of them was rejected, so the
-// page could not open a player file at all: utilities/addons_check.mjs opens
-// all seven third-party archives in the community's add-ons, and all seven
-// were on its rejected list. The rule above accepts all seven and the shipped
-// archive, and rejects every other file in the same corpus: the application's
-// PEF data fork, both resource forks, the BinHex texts, the installers, JPEGs,
-// an .rtf, a TEXT file. What made the eight seem necessary was that the
-// entries were only COUNTED: a stray value that happened to pass was
-// tolerated, so the count had to be high enough that stray values could not
-// reach it. Requiring that no entry be stray is the stronger test and needs no
+// A demand for eight populated subindexes as well is a count standing in for a
+// check. There are 34 in the shipped Cythera Data, so eight looks safe; in a
+// Cythera SAVED GAME there are six (the party's records, its combat-AI
+// scripts, the prop list of the player's zone, one portrait, and two
+// subindexes never in the scenario), and in a patch file -- Magpie's Pumpkin
+// Patch, twelve tile sheets -- two. With that demand all seven third-party
+// archives in the community's add-ons are rejected (they are opened in
+// utilities/addons_check.mjs), every player file among them. The rule above
+// accepts all seven and the shipped archive, and rejects every other file in
+// the same corpus: the application's PEF data fork, both resource forks, the
+// BinHex texts, the installers, JPEGs, an .rtf, a TEXT file. The eight only
+// seemed necessary while the entries were COUNTED: a stray value that happened
+// to pass was tolerated, so the count had to be out of reach of stray values.
+// Requiring that no entry be stray is the stronger test and needs no
 // threshold.
 //
 // The player name is the pstring at 0x20 -- delvmod's `player_name`, empty in
@@ -193,9 +189,9 @@ function describeDelverArchive(bytes) {
     return { ok: false, reason: 'only ' + (bytes ? bytes.length : 0) + ' bytes, too small to hold a master index' };
   // Byte 0 is the length of the archive's title, which is the first thing in
   // the file. Checking it matters more than it looks: without it a MacBinary
-  // or AppleSingle file WRAPPING a real archive passes, because the wrapper
-  // pushes everything 128 (or 38) bytes along and enough of the shifted
-  // garbage at 0x88 still reads as plausible offsets.
+  // or AppleSingle wrapper with a real archive inside is accepted too,
+  // because the wrapper pushes everything 128 (or 38) bytes along and enough
+  // of the shifted garbage at 0x88 still reads as plausible offsets.
   const tlen = bytes[0];
   let title = '';
   if (tlen >= 1 && tlen <= 63) {
@@ -232,14 +228,13 @@ function describeDelverArchive(bytes) {
   return { ok: true, title, player, populated };
 }
 
-/* Which of several Delver archives in one container to open. Until
-   24 September 2026 the first entry that read as one won and the rest were
-   unreachable: the Rocky the Flying Chicken add-on is a zip with two saves
-   in it, and the second could only be opened by unpacking the zip. Now
-   `opts.pick` picks an entry (its name, or its path in a zip) and the first
-   is the default, and what comes back has every one under `container`
-   when there is more than one, so the page can offer the others by name
-   without reading the file again (switchContained). A pick that names
+/* Which of several Delver archives in one container to open. `opts.pick`
+   picks an entry (its name, or its path in a zip) and the first is the
+   default. The Rocky the Flying Chicken add-on, for one, is a zip with two
+   saves in it, and without a pick the second is unreachable except by
+   unpacking the zip. What comes back has every one under `container` when
+   there is more than one, so that the visitor can be offered the others by
+   name without reading the file again (switchContained). A pick that names
    nothing in the file falls back to the first, as an installer pick does. */
 function pickContained(found, where, pick) {
   if (!found.length) return null;
@@ -275,7 +270,7 @@ function extractDelverArchive(bytes, opts) {
       ' with ' + arc.entries.length + ' files and no Delver archive among them.');
     const extracted = viseExtract(arc, entry);
     const d = describeDelverArchive(extracted.data);
-    if (!d.ok) throw new Error('"' + entry.name + '" inside the installer is not a Delver archive: ' + d.reason);
+    if (!d.ok) throw new Error('"' + entry.name + '" in the installer is not a Delver archive. ' + d.reason);
     const label = arc.versionName + ' installer' +
       (installer.container && installer.container.name ? ' "' + installer.container.name + '"' : '') +
       (installer.container ? ' in ' + installer.container.kind : '');
@@ -298,10 +293,10 @@ function extractDelverArchive(bytes, opts) {
      that archive and not open what was in it.
 
      The first entry whose data fork reads as a Delver archive is used, and a
-     fork that will not decompress is stepped over rather than thrown on, so
-     one Arsenic-compressed file in an archive does not hide a readable one
-     beside it. What comes back has the entry's name, because a .sit usually
-     contains several files and "which one did it open" is the first question.
+     fork that will not decompress is stepped over rather than thrown on, so a
+     readable file is not hidden by an Arsenic-compressed one beside it. What
+     comes back has the entry's name, because there are usually several files
+     in a .sit and "which one did it open" is the first question.
      */
   const fromStuffIt = (buf, wrapper) => {
     if (typeof looksLikeStuffIt !== 'function' || !looksLikeStuffIt(buf)) return null;
@@ -341,7 +336,7 @@ function extractDelverArchive(bytes, opts) {
     if (typeof looksLikeZip !== 'function' || !looksLikeZip(buf)) return null;
     let arc = null;
     try { arc = parseZipArchive(buf); }
-    catch (e) { notes.push('a zip archive that will not read: ' + e.message); return null; }
+    catch (e) { notes.push('unreadable zip archive: ' + e.message); return null; }
     const where = 'zip archive';
     const failedEntries = [], found = [];
     for (const e of arc.entries) {
@@ -365,13 +360,13 @@ function extractDelverArchive(bytes, opts) {
      that will not decompress is stepped over and named -- and guarded the
      same way, since the browser player vendors this file without that one,
      and there the error below still gives the format. */
-  const UNPACK_IT = ', which this page does not open. Unpack it with The Unarchiver or StuffIt Expander and open the file inside.';
+  const UNPACK_IT = '. It has to be unpacked first. Unpack it with The Unarchiver or StuffIt Expander and open the file inside.';
   const isStuffItX = buf => typeof looksLikeStuffItX === 'function' && looksLikeStuffItX(buf);
   const fromStuffItX = (buf, wrapper) => {
     if (!isStuffItX(buf) || typeof parseStuffItXArchive !== 'function') return null;
     let arc = null;
     try { arc = parseStuffItXArchive(buf); }
-    catch (e) { notes.push('a StuffIt X archive that will not read: ' + e.message); return null; }
+    catch (e) { notes.push('unreadable StuffIt X: ' + e.message); return null; }
     const where = 'StuffIt X archive' + (wrapper ? ' in ' + wrapper : '');
     const failedEntries = [], found = [];
     for (const e of arc.entries) {
@@ -390,17 +385,16 @@ function extractDelverArchive(bytes, opts) {
   if (sitx) return sitx;
   if (isStuffItX(bytes) && typeof parseStuffItXArchive !== 'function') throw new Error('That is a StuffIt X archive (.sitx)' + UNPACK_IT);
 
-  /* A Compact Pro archive (js/mac-compactpro.js, since 14 October 2026), the
-     one format among the add-ons the three above do not cover: the Cythera
-     Makeover kit is a Compact Pro self-extractor, its archive in the data
-     fork of a MacBinary copy. Read as the others are, and guarded the same
-     way. */
+  /* A Compact Pro archive (js/mac-compactpro.js), the one format among the
+     add-ons that is not one of the three above: the Cythera Makeover kit is
+     a Compact Pro self-extractor, its archive in the data fork of a
+     MacBinary copy. Read and guarded in the same way as the others. */
   const isCompactPro = buf => typeof looksLikeCompactPro === 'function' && looksLikeCompactPro(buf);
   const fromCompactPro = (buf, wrapper) => {
     if (!isCompactPro(buf)) return null;
     let arc = null;
     try { arc = parseCompactProArchive(buf); }
-    catch (e) { notes.push('a Compact Pro archive that will not read: ' + e.message); return null; }
+    catch (e) { notes.push('unreadable Compact Pro: ' + e.message); return null; }
     const where = 'Compact Pro archive' + (wrapper ? ' in ' + wrapper : '');
     const failedEntries = [], found = [];
     for (const e of arc.entries) {
@@ -419,7 +413,8 @@ function extractDelverArchive(bytes, opts) {
   const cpt = fromCompactPro(bytes, '');
   if (cpt) return cpt;
 
-  // sniffMacContainer has the order these have to be tried in, and why.
+  // The order these have to be tried in, and why, is at
+  // sniffMacContainer.
   const forks = sniffMacContainer(bytes);
   const kind = forks ? forks.kind : '';
 
@@ -457,7 +452,7 @@ function extractDelverArchive(bytes, opts) {
       (t === 'APPL' && c === 'Delv' ? ', which is the Cythera application, not its data.' : t === 'APPL' ? ', which is an application, not an archive.' : '.') +
       " The files this page reads are “Cythera Data” (type 'DelS', creator 'Delv') and Cythera saved games (type 'DelP'). [" + notes.join('; ') + ']');
   }
-  throw new Error('Not a Delver archive: ' + notes.join('; ') +
+  throw new Error('Not a Delver archive. ' + notes.join('; ') +
     '. Expected "Cythera Data" itself, a .hqx, MacBinary or AppleSingle file containing it' +
     (typeof looksLikeZip === 'function' ? ', a .sit or .zip holding it, ' : ', a .sit holding it, ') +
     'or the Cythera installer (.sit or Cythera.bin).');
@@ -586,17 +581,18 @@ function parseDelverMap(data) {
 // --- PropList (subindex 128 / 0x81xx) 16-byte record parser --------------
 // Ported from delv/level.py PropList.load_from_bfile(), with one correction.
 //
-// delvmod calls the uint16 at +8/+9 `propref` and the uint32 at +10..13
-// `storeref`. That is backwards. The wiki's subindex 128 page has StoreRef as
-// the 2 bytes at +8/+9, and it has evidence: those 2 bytes match the symbol
-// keys in 0xF015 exactly. Checked against this archive -- in prop list 0x8102
+// In delvmod the uint16 at +8/+9 is `propref` and the uint32 at +10..13 is
+// `storeref`. That is backwards. On the wiki's subindex 128 page StoreRef is
+// the 2 bytes at +8/+9, and there is evidence: those 2 bytes are exactly the
+// symbol keys in 0xF015. Checked against this archive -- in prop list 0x8102
 // (Odemia) the water trough at (47,44) has 00 07 at +8/+9 and F015 contains
 // {0x0007, "Od_Trough1"}; the blacksmith's bellows at (45,46) has 00 06 and
 // F015 has {0x0006, "Od_Bellows1"}. Reading a uint32 at +10 straddled the
 // boundary and picked up nothing meaningful.
 //
-// The wiki's field table also has an "Other Prop reference, uint32?" which
-// would occupy +8..+11 and therefore overlap StoreRef. It is zero in every
+// There is also an "Other Prop reference, uint32?" in the wiki's field
+// table, which would occupy +8..+11 and therefore overlap StoreRef. It is
+// zero in every
 // record in the scenario file -- prop-to-prop references are made at runtime
 // -- so there is nothing here to distinguish the two readings. Both are
 // reported below, with the 6 bytes after StoreRef kept as raw tail.
@@ -708,9 +704,9 @@ function byteEntropy(data) {
 /* What shape is this payload?
  * ---------------------------------------------------------------------------
  * These are the clear side of the encrypted-or-not question, and the reason
- * they exist is a measurement. The fallback below once settled anything the
- * tables and the two script tests did not cover on byte statistics, and
- * utilities/addons_check.mjs scored that at 63.3% against the tables. The
+ * they exist is a measurement. Settled on byte statistics alone, everything
+ * outside the tables and the two script tests scored 63.3% against the
+ * tables in utilities/addons_check.mjs. The
  * breakdown showed the errors were one-sided: 554 of 572 were CLEAR resources
  * being decrypted, and only 18 were encrypted resources left as they were.
  *
@@ -720,19 +716,19 @@ function byteEntropy(data) {
  * is mostly bytes above 0x80 and scores a printable ratio near 0.1; an `asnd`
  * body is signed samples. So on the old score -- printable ratio minus
  * entropy over 32 -- noise BEAT every graphic, sound and table in the
- * archive. The trouble was not bad calls on hard cases; it was biased towards
+ * archive. The trouble was not bad calls on hard cases; it was biased toward
  * "decrypt" by construction, which is why it scored below a coin flip.
  *
- * So each test below tests whether the bytes are a payload the archive is
- * known to hold, and every one of them is derived from a format the rest of
- * this project already reads: the DCG stream decompressDCG walks, the `asnd`
- * header decodeSound reads, a QuickTime music atom, parseDelverMap's header,
- * parseDelverPropList's 16-byte records, and the two script tests in
+ * So each test below tests whether the bytes are a payload known to be in
+ * archives, and every one of them is derived from a format read elsewhere in
+ * this project: the DCG stream of decompressDCG, the `asnd` header of
+ * decodeSound, a QuickTime music atom, parseDelverMap's header,
+ * parseDelverPropList's 16-byte records, and the two tests for a script in
  * js/delv-script.js. None of them may look at the subindex number, because
  * the fallback exists precisely for subindexes nothing has an opinion about;
  * a modded archive's new subindex has no canonical size to check against.
  *
- * MEASURED, both ways, over the 1,558 labelled resources of the shipped
+ * MEASURED, both ways, over the 1,558 labeled resources of the shipped
  * archive and their decrypted twins: every test fires on the plaintexts of
  * its kind and on NONE of the 1,558 noise twins. That negative control is
  * the half worth keeping -- a shape test that fires on noise does not widen
@@ -762,10 +758,10 @@ function delvLooksLikeMusic(b) {
  * same opcode table: every opcode defined (0xF8-0xFD are not), every operand
  * and literal run inside the buffer, every back-reference pointing at a pixel
  * already written, and a terminator (0xFF or 0xFE) reached with at most one
- * byte left over. That last clause is what makes it decisive: noise reaches a
+ * byte after it. That last clause is what makes it decisive: noise reaches a
  * terminator byte eventually, but essentially never at the end of the
- * resource. `off` is 4 for the sized resources that have a {width, height}
- * header before the stream.
+ * resource. `off` is 4 for the sized resources, whose {width, height} header
+ * is before the stream.
  */
 function delvDcgStream(b, off) {
   let d = off, px = 0, ops = 0;
@@ -820,11 +816,12 @@ function delvLooksLikeImage(b) {
 }
 
 function delvLooksLikeSymbolTable(b) {
-  /* A symbol table pairs a two-byte key with a NUL-terminated name, and the
-     archive has two: 0xF015, whose keys match the StoreRef field of a prop
-     record, and 0xF014 beside it. The test is that the records tile the
-     resource EXACTLY -- every name printable, every one terminated, the last
-     ending on the final byte -- which no keystream output does.
+  /* A symbol table pairs a two-byte key with a NUL-terminated name, and
+     there are two in the archive: 0xF015, whose keys are the values of a
+     prop record's StoreRef field, and 0xF014 beside it. The test is that the
+     records tile the resource EXACTLY -- every name printable, every one
+     terminated, the last ending on the final byte -- which no keystream
+     output does.
 
      0xF014 is why this is here. It is the one resource in the whole archive
      that the entropy comparison cannot reach, and not by a narrow margin:
@@ -847,14 +844,14 @@ function delvLooksLikeSymbolTable(b) {
 }
 
 function delvLooksLikePropList(b) {
-  /* parseDelverPropList reads 16-byte records and validates nothing, so the
-     test is the one field that is dead in a stored file: the 4 bytes at +10,
-     which the wiki reads as a prop-to-prop reference and which are zero in
-     every record of the shipped archive because such links are made at
-     runtime. Four zero bytes every sixteen is not something a keystream
-     produces. A save whose records DO have a link fails this and falls
-     through to the entropy comparison, which is the right way round -- a
-     shape test that misses costs a fallback, one that fires on noise costs a
+  /* There is no validation in parseDelverPropList, which reads 16-byte
+     records, so the test is the one field that is dead in a stored file: the
+     4 bytes at +10, a prop-to-prop reference on the wiki and zero in every
+     record of the shipped archive because such links are made at runtime.
+     Four zero bytes every sixteen is not something a keystream produces.
+     This is false for a save whose records DO have a link, which is then
+     left to the entropy comparison. That is the right way round -- a shape
+     test that misses costs a fallback, one that fires on noise costs a
      resource. */
   if (b.length < 16 || b.length % 16) return false;
   for (let p = 0; p + 16 <= b.length; p += 16)
@@ -931,12 +928,12 @@ const DELV_SHAPES = [
 // coordinates far outside the map bounds (so props silently drew off-canvas).
 /* Which subindexes are encrypted is not something to assume.
  *
- * The archive format does not flag it, so this file used to decrypt every
- * resource speculatively and keep whichever version looked more like
- * plaintext. That heuristic had already grown three escalating special cases
- * (all-zero payloads, a container-structure test, a named-script test), each
- * one added after it got a specific resource wrong -- which is what it looks
- * like when an assumption stands in for knowledge.
+ * There is no flag for it in the archive format. Speculatively decrypting
+ * every resource and keeping whichever version looks more like plaintext
+ * needed three escalating special cases (all-zero payloads, a
+ * container-structure test, a named-script test), each one added after it
+ * got a specific resource wrong -- which is what it looks like when an
+ * assumption stands in for knowledge.
  *
  * delvmod states it outright. From its Scenario class, in
  * sources/github_delvmod/code/delv/archive.py:
@@ -951,9 +948,8 @@ const DELV_SHAPES = [
  * "Sewers" and readable structure, its stored form is noise, and the scores
  * were 0.238 raw against 0.223 decrypted -- a coin flip, lost.
  *
- * The heuristic below is still here, and still needed: it now runs only for
- * subindexes the table has no opinion about, which is exactly what a modded
- * archive with new subindexes would be.
+ * The heuristic below runs only for subindexes missing from the table,
+ * which is exactly what a modded archive with new subindexes would be.
  *
  * utilities/delv_crosscheck.mjs re-reads these three lists out of the Python
  * and fails if the copies here drift from them. */
@@ -966,13 +962,13 @@ const DELV_CLEAR_RESID = new Set([0x0210]);
    turn the oracle into a mirror. This one is ours, and it is read out of the
    executable rather than assumed.
 
-   Every segment the engine writes into a player file goes through
-   `TCachedSegFiles::SaveSegment` / `TSegFile::SaveSegment`, which do not
-   encrypt: `SaveLevelProps` writes 0x81zz, 0x82zz and 0xF306, `SaveGlobals`
-   writes 0xF009 and 0xF00E, `THeap::Save` writes 0xF307 and 0xF308,
-   `TToDo::SaveToDo` 0x0401, `TStatusWindow::SaveMacros` 0x0404,
-   `CreatePlayer` 0x8800 and `TDelverApp::SaveToFile` 0x0400. The one routine
-   that encrypts, `SaveEncryptedSegment`, has exactly one caller —
+   Every segment of a player file is written in
+   `TCachedSegFiles::SaveSegment` / `TSegFile::SaveSegment`, without
+   encryption: 0x81zz, 0x82zz and 0xF306 from `SaveLevelProps`, 0xF009 and
+   0xF00E from `SaveGlobals`, 0xF307 and 0xF308 from `THeap::Save`, 0x0401
+   from `TToDo::SaveToDo`, 0x0404 from `TStatusWindow::SaveMacros`, 0x8800
+   from `CreatePlayer` and 0x0400 from `TDelverApp::SaveToFile`. The one
+   encrypting routine, `SaveEncryptedSegment`, has exactly one caller —
    `TInterp::DoInterpAt`, the script interpreter writing a script resource
    back — so in a player file the script subindexes are encrypted and nothing
    else is. 129 (0x82zz, the map memory) and 242 (0xF3zz, the script heap)
@@ -1036,8 +1032,8 @@ function smartDecrypt(data, resid) {
   if (rawZero) return { data: data, wasDecrypted: false, rawEntropy: 0, decEntropy: 0, allZero: true };
   /* Structure beats statistics whenever exactly one of the two candidates is
      a payload this archive is known to hold. Each shape is tried on both, most
-     specific first, and the first one that recognises exactly one of them
-     settles it; a shape that recognises both, or neither, adds nothing and the
+     specific first, and the first one that recognizes exactly one of them
+     settles it; a shape that recognizes both, or neither, adds nothing and the
      next is tried. (Both is the common case for the loosest test in the bank
      and is why it is last.) */
   for (const [shape, test] of DELV_SHAPES) {
@@ -1046,7 +1042,7 @@ function smartDecrypt(data, resid) {
     if (decOk) return { data: decrypted, wasDecrypted: true, rawEntropy: 0, decEntropy: 0, byStructure: true, shape };
     return { data: data, wasDecrypted: false, rawEntropy: 0, decEntropy: 0, byStructure: true, shape };
   }
-  /* Nothing recognised either candidate, so fall back to the one statistic the
+  /* Nothing recognized either candidate, so fall back to the one statistic the
      cipher cannot escape: its keystream is uniform, so its output sits at 8
      bits of entropy a byte and anything structured sits below that. Taking the
      lower of the two matches the tables on 98.5% of the shipped archive by
@@ -1076,10 +1072,10 @@ function smartDecrypt(data, resid) {
 }
 
 function extractPascalStrings(data) {
-  // Classic Pascal-style strings: a single length-prefix byte followed by
-  // that many printable bytes. The cap here was once 63, which silently
-  // chopped Cythera's dialogue -- many lines run well past 100 characters
-  // (one is 160). A Pascal length byte allows up to 255.
+  // Classic Pascal-style strings: a single length-prefix byte and then
+  // that many printable bytes. The cap is 255, the most in a Pascal
+  // length byte. A cap of 63 silently chops Cythera's dialogue -- many
+  // lines run well past 100 characters (one is 160).
   let entries = [];
   let i = 0;
   while (i < data.length) {
@@ -1198,13 +1194,13 @@ function hexDump(data) {
  * If you change the layout here, you are no longer writing Delver archives,
  * you are writing something delvmod happens to be able to read.
  *
- * Two behaviours worth calling out because they look like bugs and are
+ * Two behaviors worth calling out because they look like bugs and are
  * delvmod's, kept for equivalence:
  *   - A zero-length resource is dropped entirely (delvmod's `if res:` uses
  *     __len__, so an empty resource is falsy and never written).
  *   - Every subindex table is written as 256 entries / 2048 bytes and the
- *     master index records length 2048, whatever length the table
- *     had in the file this data came from.
+ *         master index records length 2048, whatever length the table
+ *     had in the original file.
  */
 
 // The cipher is a keystream XOR, so it is self-inverse: encrypting IS
@@ -1220,13 +1216,13 @@ function writeDelverArchive(spec) {
     if (!r.data || !r.data.length) continue;
     const subn = Math.floor(r.resid / 0x100) - 1;
     const n = r.resid % 0x100;
-    if (subn < 0 || subn > 255) throw new Error('resid out of range: 0x' + r.resid.toString(16));
+    if (subn < 0 || subn > 255) throw new Error('resid out of range, 0x' + r.resid.toString(16));
     if (subn >= masterLen / 8 - 1) throw new Error('subindex ' + subn + ' does not fit a master index of length 0x' + masterLen.toString(16));
     if (!slots[subn]) slots[subn] = new Array(256).fill(null);
     slots[subn][n] = r;
   }
 
-  // A zero-initialised growable buffer; the gaps delvmod creates by seeking
+  // A zero-initialized growable buffer; the gaps delvmod creates by seeking
   // forward (between the header fields, and the whole pad) stay zero here
   // by construction.
   let buf = new Uint8Array(0x20000);
@@ -1308,11 +1304,11 @@ function writeDelverArchive(spec) {
   return buf.slice(0, end);
 }
 
-/* The parse that writeDelverArchive is the inverse of: an archive buffer in,
- * a writer spec out, with every resource as plaintext plus the encryption
- * verdict smartDecrypt reached for it. writeDelverArchive(delverArchiveSpec(b))
- * is the round trip the harness proves byte-exact against delvmod, and it is
- * the seam a future save-modified-archive feature edits in the middle of. */
+/* The parse that writeDelverArchive is the inverse of: an archive buffer in, a
+ * writer spec out, with every resource as plaintext plus smartDecrypt's
+ * encryption verdict for it. writeDelverArchive(delverArchiveSpec(b)) is the
+ * round trip the harness proves byte-exact against delvmod, and it is the seam
+ * where a future save-modified-archive feature makes its edits. */
 function delverArchiveSpec(bytes) {
   const mi = delverMasterIndexExtent(bytes);
   if (!mi) return null;
@@ -1345,12 +1341,12 @@ function delverArchiveSpec(bytes) {
       const resid = (subn + 1) * 0x100 + n;
       const raw = bytes.slice(roff, roff + rlen);
       const dec = smartDecrypt(raw, resid);
-      // fileOffset/fileLength are where this resource's CIPHERTEXT sits in the
-      // file it was read from. Nothing needed them until the patch route: the
-      // cipher is a position-indexed keystream XOR, so editing plaintext
-      // changes exactly the same byte positions in the file, and knowing where
-      // the resource starts turns an edit into a handful of (offset, byte)
-      // pairs instead of a five-megabyte archive.
+      // fileOffset/fileLength are the place of this resource's CIPHERTEXT in
+      // the original file, for the patch route: the cipher is a
+      // position-indexed keystream XOR, so editing plaintext changes exactly
+      // the same byte positions in the file, and knowing where the resource
+      // starts turns an edit into a handful of (offset, byte) pairs instead of
+      // a five-megabyte archive.
       spec.resources.push({ resid, data: dec.data, encrypted: dec.wasDecrypted,
                             fileOffset: roff, fileLength: rlen });
     }
@@ -1360,7 +1356,8 @@ function delverArchiveSpec(bytes) {
 
 /* ---- applying a Magpie patch ----------------------------------------------
    The closest thing Cythera has to an add-on system, and it is not a plug-in
-   folder: nothing in the game reads one. A Magpie patch is a Delver Archive
+   folder, since there is no reader for one in the game. A Magpie patch is a
+   Delver Archive
    with the same scenario header as `Cythera Data` and holding only the
    resources to replace -- the Pumpkin Patch is 57,662 bytes against the
    archive's 5.6 MB, twelve tile sheets (subindex 141, 55 of their 192 tiles
@@ -1370,7 +1367,7 @@ function delverArchiveSpec(bytes) {
    anything being written back to a real file.
 
    THE MERGE IS BY RESOURCE ID AND NOTHING ELSE. Take the base archive's spec,
-   replace each resource whose id the patch also has, re-serialize. The
+   replace each resource whose id is in the patch too, re-serialize. The
    cipher is keyed by the resource id and indexed from the start of the
    resource (see `decryptResource`), not by where the resource sits in the
    file, so moving a resource to a new offset is safe and the plaintext the
@@ -1385,13 +1382,13 @@ function delverArchiveSpec(bytes) {
      instead;
    - anything that is not a Delver Archive at all.
 
-   A resource id the patch has that the base does not is REPORTED AND
-   SKIPPED rather than added, and so is one whose encryption verdict the two
-   sides differ on. The one real patch has exactly one such
-   resource, 0xFFFF in a subindex the game's archive does not have, which is
-   Magpie's bookkeeping and not game content. Adding ids the base lacks is
-   how a patch would grow the archive into shapes nothing here has ever seen;
-   the count comes back so a caller can show it. */
+   A resource id in the patch and not in the base is REPORTED AND SKIPPED
+   rather than added, and so is one whose encryption verdict is different on
+   the two sides. There is exactly one such resource in the one real patch,
+   0xFFFF in a subindex that is not in the game's archive, which is Magpie's
+   bookkeeping and not game content. Adding ids missing from the base is how
+   a patch would grow the archive into shapes nothing here has ever seen; the
+   count comes back so a caller can show it. */
 function mergeDelverPatch(baseBytes, patchBytes) {
   const base = delverArchiveSpec(baseBytes);
   if (!base) throw new Error('the game archive is not a Delver Archive');
@@ -1402,7 +1399,7 @@ function mergeDelverPatch(baseBytes, patchBytes) {
   if (patch.scenarioTitle !== base.scenarioTitle)
     throw new Error('that patch is for ' + JSON.stringify(patch.scenarioTitle) +
                     ', and this game is ' + JSON.stringify(base.scenarioTitle));
-  if (!patch.resources.length) throw new Error('that patch has no resources');
+  if (!patch.resources.length) throw new Error('empty patch: 0 resources');
 
   const byId = new Map(base.resources.map(r => [r.resid, r]));
   const replaced = [], added = [], skipped = [], disagreed = [];
@@ -1438,7 +1435,7 @@ function mergeDelverPatch(baseBytes, patchBytes) {
 
 /* ---- reading a patch without applying it ----------------------------------
    `mergeDelverPatch` above answers "what would this do to my file"; these
-   answer "what IS this file", which is what a page has to say before anyone
+   answer "what IS this file", which has to be on the page before anyone
    presses anything. Both were read out of Magpie's PowerPC code in
    September 2026 (the reading is in `GRIMOIRE-NOTES.md`), and both are
    confirmed against the one real patch on this disk.
@@ -1454,11 +1451,11 @@ const DELV_PATCH_DESCRIPTOR = 0xFFFF;
 const DELV_PATCH_INSTALLED = 0xFFFE;
 const DELV_PATCH_DESCRIPTOR_LENGTH = 568;
 
-/* ONE BYTE AT +26 HAS BOTH THE TYPE AND THE TRUST LEVEL, and the mapping
-   is now read rather than assumed. It was deliberately left at the single
-   value the binary tests outright -- 0 is Bug Fix, from the "Bug fixes are
-   always installed, and can not be removed" branch -- because naming the rest
-   from the order of `STR# 128` would have been an assumption wearing a name.
+/* ONE BYTE AT +26 HAS BOTH THE TYPE AND THE TRUST LEVEL, and the mapping is
+   read rather than assumed. The value 0 is Bug Fix, tested outright in the
+   binary at the branch for "Bug fixes are always installed". Naming the rest
+   from the order of `STR# 128` alone would have been an assumption wearing a
+   name.
 
    Recovered 15 September 2026 from the row drawer's two dispatches at
    `code+0x0d4` and `code+0x134`, which set a type index and a trust index
@@ -1467,7 +1464,8 @@ const DELV_PATCH_DESCRIPTOR_LENGTH = 568;
    "Unofficial", Invalid, Not Installed, Installed, then the six action words.
    The two prefixes have a trailing space because the label is concatenated.
 
-   Two things the table shows that no reading of the strings would have:
+   Two things in the table that no reading of the strings would have
+   given:
 
    - **Code 2 selects neither a type nor a trust level**, so a patch with
      it draws with no label at all. That is the value the digest validator
@@ -1500,8 +1498,8 @@ const DELV_PATCH_EXPORT_TYPE = 5;
    its identity. That is the UUID, which is also the only thing Magpie matches
    on.
 
-   This is the built-in-name-table rule applied to a person: an entry has
-   only what the file lacks, and every entry names where it came from.
+   The same rule as for the built-in name tables, applied to a person: in
+   an entry there is only what is missing from the file, and its source.
    `source` is not shown as a citation; it is here so that an entry can be
    checked or removed by someone who was not in the room.
 
@@ -1545,8 +1543,8 @@ const DELV_PATCH_AUTHORS = {
    transcription that reasoned from "it is a CRC-32 polynomial" would produce.
 
    THE INDEX IS `(crc >> 24) & 0xFF`, not `crc >> 56` as a 64-bit CRC would
-   normally use. That is what the code does (`li r5, 24` before the shift
-   helper) and it is left alone rather than tidied.
+   normally use. It is `li r5, 24` before the shift helper in the code, and
+   it is left alone rather than tidied.
 
    HELD TO ONE SAMPLE, and it is the only one that exists: the Magpie Pumpkin
    Patch, whose descriptor states `c49ba981 0778a4b9`. A 64-bit value matching
@@ -1621,9 +1619,9 @@ function delverUuidText(bytes, at) {
   return s;
 }
 
-/* The descriptor of a patch, from the patch archive's spec. Null when the
-   file has no `0xFFFF` at all, which is the ordinary answer for a saved
-   game and for the shipped archive.
+/* The descriptor of a patch, from the patch archive's spec. Null when
+   there is no `0xFFFF` in the file at all, which is the ordinary answer
+   for a saved game and for the shipped archive.
 
    THE DESCRIPTION IS AT +0x138 AND THE DISASSEMBLY READ +0x13B. The reading of
    Magpie's row drawer put it three bytes later; the file itself is
@@ -1634,11 +1632,12 @@ function delverUuidText(bytes, at) {
    is wrong, and only the offset is affected. */
 /* Is this archive a Magpie patch, decided without decrypting the whole of it?
    `delverArchiveSpec` walks and decrypts every resource, which on the 5.6 MB
-   scenario is real time to spend on a file that has only just been dropped,
-   and the question here is whether ONE resource is present. The descriptor is
+   scenario is real time to spend on a file only just dropped on the page, and
+   the question here is whether ONE resource is present. The descriptor is
    0xFFFF, so its subindex and entry are read straight out of the master index
-   and that resource alone is decrypted. Returns what delverPatchDescriptor
-   returns, or null for the scenario, a saved game, or anything else. */
+   and that resource alone is decrypted. Returns the same as
+   delverPatchDescriptor, or null for the scenario, a saved game, or anything
+   else. */
 function delverArchivePatchPeek(bytes) {
   const mi = delverMasterIndexExtent(bytes);
   if (!mi) return null;
@@ -1663,8 +1662,8 @@ function delverPatchDescriptor(spec) {
   return {
     // +0 is a 64-bit check value over the rest, and Magpie only ever verifies
     // it: the producer is Glenn Andreas's patch maker and is not in the
-    // binary. Reading or applying a patch never needs to reproduce one, so it
-    // is carried as text and judged on by nothing here.
+    // binary. There is never a need to reproduce one in reading or applying a
+    // patch, so it is carried as text and judged on by nothing here.
     checkValue: Array.from(d.slice(0, 8)).map(b => b.toString(16).padStart(2, '0')).join(''),
     // Since the routine was recovered, the page can do what Magpie does and
     // say whether the descriptor is intact rather than only quoting it.
@@ -1713,18 +1712,18 @@ function delverInstalledPatchIds(spec) {
 }
 
 /* Everything a reader needs about one patch against one game file, as data:
-   who it claims to be, whether the game file has it, whether Magpie would take
-   it, and every resource it names with the shipped one beside it.
+   who it claims to be, whether it is in the game file, whether Magpie would
+   take it, and every resource it names with the shipped one beside it.
 
    IT APPLIES NOTHING AND DECODES NOTHING. The report is offsets, lengths and
-   verdicts; a caller that needs to draw the two versions of a tile sheet has
+   verdicts; for a drawing of the two versions of a tile sheet a caller has
    both sets of bytes here and decodes them itself. That makes this checkable
    against the file rather than against a canvas, and it is why the whole
    report can be built for a patch the page will never merge.
 
-   `usable` is Magpie's gate and not a judgement made here: it is the
-   three tests the scan runs before a patch reaches the list. A patch that
-   fails one is reported with the reason rather than rejected, because the
+   `usable` is Magpie's gate and not a judgment made here: it is the three
+   tests of the scan before a patch is in the list. When one fails, the
+   patch is reported with the reason rather than rejected, because the
    reason is the interesting part. */
 function describeDelverPatch(baseSpec, patchSpec) {
   if (!baseSpec || !patchSpec) return null;
@@ -1743,8 +1742,8 @@ function describeDelverPatch(baseSpec, patchSpec) {
       patchData: p.data, patchLength: p.data.length, patchEncrypted: !!p.encrypted,
       baseData: b ? b.data : null, baseLength: b ? b.data.length : null,
       baseEncrypted: b ? !!b.encrypted : null,
-      // The three verdicts mergeDelverPatch reaches, named so a reader can
-      // see why a resource will not move before pressing anything.
+      // The three verdicts of mergeDelverPatch, named so a reader can see
+      // why a resource will not move before pressing anything.
       inBase: !!b,
       encryptionAgrees: b ? (!!p.encrypted === !!b.encrypted) : null,
       identical: b ? same(p.data, b.data) : false
@@ -1767,7 +1766,7 @@ function describeDelverPatch(baseSpec, patchSpec) {
     reasons.push('its descriptor states ' + desc.statedLength + ' bytes and Magpie accepts only ' +
                  DELV_PATCH_DESCRIPTOR_LENGTH);
   if (desc && !desc.selfOffsetAgrees)
-    reasons.push('its descriptor was written for another file: it names offset ' +
+    reasons.push('its descriptor was written for another file. The offset in it is ' +
                  desc.selfOffset + ' and sits at ' + desc.fileOffset);
 
   return {
@@ -1791,30 +1790,30 @@ function describeDelverPatch(baseSpec, patchSpec) {
 }
 
 /* ---- several patches against each other ------------------------------------
-   A Magpie patch contains whole resources. When two patches both contain
-   one, installing them one after the other leaves the later patch's copy in
-   the file and the earlier one's gone. On Mac OS 8.5, on 10 and 11 October
-   2026, the design changes installed over "All Fixes" put Fetch back to a
-   copy without its fix (GRIMOIRE-NOTES.md, under
-   grimoire/fixable-bugs-1adxav). Magpie does no check of this kind.
+   There are whole resources in a Magpie patch. With one resource in two
+   patches, installing them one after the other leaves the later patch's
+   copy in the file and the earlier one's gone. On Mac OS 8.5, on 10 and 11
+   October 2026, the design changes installed over "All Fixes" put Fetch
+   back to a copy without its fix (GRIMOIRE-NOTES.md, under
+   grimoire/fixable-bugs-1adxav). There is no check of this kind in Magpie.
 
    The result has an entry for every resource that two or more of `patches`
    contain, with what becomes of it. `patches` is [{ label, spec }] in
    install order, and `baseSpec` is the file they are installed in. Per
    resource:
 
-   - `carriers`, every patch that has it, and `changers`, those whose copy
-     differs from the base's. A patch can have a resource unchanged (a fix
-     built on a whole script has the whole script), and that copy, installed
-     later, still undoes an earlier patch's change. The page reported no
-     such case until this function.
+     - `carriers`, every patch with the resource, and `changers`, those
+     whose copy differs from the base's. A resource in a patch can be
+     unchanged (a whole script is there for a fix to one part of it), and
+     that copy, installed later, still undoes an earlier patch's change.
    - `lost`, the changers whose change is gone once the last carrier is in.
-   - `merged`, the bytes that keep every change, or null when there are
+     - `merged`, the bytes that keep every change, or null when there are
      none: with one changer, that changer's copy; with more, a byte-for-byte
      merge against the base when every copy has the base's length and no
-     byte differs two ways. A fix that inserts code changes a script's
-     length, so such scripts are reported and never merged, since merging
-     code that has moved could produce a script neither patch has.
+     byte differs two ways. The length of a script is different after a fix
+     with inserted code, so such scripts are reported and never merged,
+     since merging code that has moved could produce a script that is in
+     neither patch.
 
    A resource no patch changes is left out, since every order gives the
    same file. Magpie's records (the descriptor and the installed list) are
@@ -1866,14 +1865,13 @@ function delverPatchOverlaps(baseSpec, patches) {
    `describeDelverPatch` above answers "what would this patch do to my file",
    which is one archive against a SUBSET of another. This is the general case:
    two whole archives, resource by resource. It is what a version comparison
-   is made of, and it is also how the page works out what to put in a patch it
-   writes -- the edits you made are simply the diff between the file as it
-   arrived and the file as it stands.
+   is made of, and it is also what goes in a patch written here -- a visitor's
+   edits are simply the diff between the original file and the file as it
+   stands.
 
-   IT READS NO AMBIENT STATE. It is given the two archives as bytes, which is
-   how every reader in this file works since 18 September 2026; before that
-   `getResourceBytes` read the open archive out of a global and this was the
-   one comparison two archives could be given to.
+   IT READS NO AMBIENT STATE. It is given the two archives as bytes, like
+   every reader in this file, so a comparison of any two archives is
+   possible.
 
    ORDER IS MEANINGFUL: `a` is the older or the original, `b` the newer or the
    edited. Added and removed are named from a's point of view.
@@ -1960,8 +1958,8 @@ function describeDelverDiff(a, b) {
    IT WRITES A REAL CHECK VALUE since 15 September 2026. The descriptor's
    first eight bytes are a 64-bit CRC that Magpie verifies before it will list
    a patch, and this wrote zeroes there for as long as the routine was unread.
-   `delverPatchCheckValue` computes it now -- see that function for how it was
-   recovered and for the two steps that had defeated the earlier attempt --
+   The check value is from `delverPatchCheckValue` -- see that function for
+   its recovery and for the two steps that had defeated the earlier attempt --
    so a patch written here is intact by Magpie's test.
 
    THAT IS NOT THE SAME AS KNOWING MAGPIE INSTALLS IT. The algorithm is held
@@ -1983,12 +1981,13 @@ function writeDelverPatch(baseSpec, resids, opts) {
   if (!changedResids.length) throw new Error('nothing has changed, so there is nothing to put in a patch');
   const byId = new Map(baseSpec.resources.map(r => [r.resid, r]));
   const missing = changedResids.filter(id => !byId.has(id));
-  if (missing.length) throw new Error('not in the archive: ' + missing.map(i => '0x' + i.toString(16)).join(', '));
+  if (missing.length) throw new Error('missing resources: ' + missing.map(i => '0x' + i.toString(16)).join(', '));
 
   const description = String(opts.description || '').slice(0, 255);
   // Defaulting to 0 would make a caller that omits the option write a Bug
-  // Fix, the one code Magpie cannot uninstall. The page always passes
-  // this explicitly; the default is here so that forgetting is harmless.
+  // Fix, the one code Magpie cannot uninstall. It is always passed
+  // explicitly by the page; the default is here so that forgetting is
+  // harmless.
   const typeCode = opts.typeCode === undefined ? DELV_PATCH_EXPORT_TYPE : (opts.typeCode & 0xFF);
   // Magpie matches on the UUID and nothing else, and never parses one, so a
   // random 16 bytes is as good an identity as a real version-1 UUID would be.
@@ -2043,38 +2042,37 @@ function writeDelverPatch(baseSpec, resids, opts) {
 }
 
 /* ---- editing a map -------------------------------------------------------
-   Two writers, deliberately the smallest two that could work. The map editor
-   they were written for was cut from index.html in v1.29.0 -- the page reads
-   maps and edits records, and a painting tool was the one thing on it whose
-   cost had no floor -- but the writers and their check stay: a proven writer
-   is cheap to keep and is what any later structured edit of a map would
-   start from.
+   Two writers, deliberately the smallest two that could work. There is no
+   map editor on the page -- it is for reading maps and editing records, and
+   there was no floor to the cost of a painting tool -- but the writers and
+   their check stay: a proven writer is cheap to keep and is the start of any
+   later structured edit of a map.
 
    A map resource is a header, a roof block and then one big-endian tile word
    per square, so **painting terrain is a patch, not a re-serialization**:
-   `writeDelverMapTiles` copies the resource and writes two bytes per square
+   `writeDelverMapTiles` is a copy of the resource with two bytes per square
    changed. Nothing else in the resource is touched, and that is the property
    `delv_write_check.mjs` requires -- every other byte identical, the changed
    squares reading back as requested. A whole-map serializer would have to
-   reproduce the roof block and the twelve bytes of padding at 20..31 that
-   this project has not decoded, and would risk all of it to move one
-   tile.
+   reproduce the roof block and the twelve bytes of padding at 20..31, both
+   still undecoded, at the risk of all of it to move one tile.
 
    The prop list is the other way round: `writeDelverPropList` above already
    re-serializes the whole list and is proven the exact inverse of the parser
    over all 14,485 records in the shipped archive, so adding and removing go
-   through it. `makeDelverPropRecord` exists so the page never has to invent
-   the fields a fresh record needs -- particularly `tail`, six bytes the
-   parser stores as hex and this project has not decoded.
+   through it. `makeDelverPropRecord` exists so that nothing has to be
+   invented in the page for the fields of a fresh record -- particularly
+   `tail`, six bytes the parser stores as hex and this project has not
+   decoded.
 
    REMOVING A PROP DOES NOT REMOVE THE RECORD, and that is the important part.
    A record can be inside another prop in the same list, and the link is that
    prop's INDEX -- so splicing an entry out silently re-points every
    containment link after it. The file's answer is a record whose flags
-   are 0xFF: delvmod's `show_in_map` drops one (`if self.flags == 0xFF: return
-   False`), this file's parser drops one, and the shipped archive has
-   exactly five. So Erase writes 0xFF and leaves the record where it is, every
-   index intact. */
+   are 0xFF: one is dropped in delvmod's `show_in_map` (`if self.flags ==
+   0xFF: return False`) and in this file's parser, and there are exactly five
+   in the shipped archive. So Erase writes 0xFF and leaves the record where it
+   is, every index intact. */
 function writeDelverMapTiles(data, m, edits) {
   if (!m || !edits || !edits.length) return data;
   const out = data.slice();
@@ -2112,12 +2110,12 @@ function delverPropsAtSquare(records, x, y) {
  * cover all 24 bits of the location word (holder links included -- a carried
  * prop's holder number is just what those bits mean, not different bits),
  * and `tail` stores bytes 10..15 verbatim, covering delvmod's storeref u32
- * and trailing u16 that the parser only summarises. So editing a record is:
+ * and trailing u16 that the parser only summarizes. So editing a record is:
  * parse the list, change fields, write it back -- and an untouched list
  * writes back byte-identical, which delv_write_check.mjs proves over every
  * prop list in the real archive. Records are 16 bytes; a list whose length
  * is not a multiple of 16 retains its trailing fragment only if the caller
- * re-appends it (none in the shipped archive has one). */
+ * re-appends it (there are none in the shipped archive). */
 /* ---- the character records, 0xF009 ---------------------------------------
    512 fixed 32-byte records, one per character index -- the same index that
    gives their names in 0x0201, their conversations in 0x18nn and their
@@ -2130,21 +2128,20 @@ function delverPropsAtSquare(records, x, y) {
    (Hector before and after joining the party is the worked example there).
    Two fields are not from it: **nutrition at byte 27**, read out of the
    executable -- `TGameViewer::DoTicks` subtracts one from byte 27 of this record
-   every game hour (the sheet's Hunger section is drawn from that trace) --
-   and byte 28's
-   neighbours, left unnamed. In I.M.Cheater, the community's cheated save,
-   the hero's byte 27 is 24 (a full stomach) and byte 28 is 0xFF (255
-   training points), which is exactly what the file is famous for.
+   every game hour (the sheet's Hunger section is drawn from that trace) -- and
+   byte 28's neighbors, left unnamed. In I.M.Cheater, the community's cheated
+   save, the hero's byte 27 is 24 (a full stomach) and byte 28 is 0xFF (255
+   training points), and those are the well-known cheats in it.
 
    THE UNKNOWN BYTES ARE KEPT AS BYTES, not as a hex tail. `parseDelverPropList`
    stores its six unexplained bytes in a `tail` string because they are
    contiguous; here what is not understood is scattered through the record --
    6..7, 22..26, 29..31, and a second appearance word at 20..21 that is
    usually but NOT always the same as the one at 4..5 (the hero's differ in
-   I.M.Cheater: aspect 13 against 0). So each record retains `raw`, its 32
-   bytes, and the writer starts from that copy and lays the named fields back
-   over it. That makes `write(parse(x))` exactly `x` for any record, named
-   fields or not, and it makes an edit touch only the bytes the edit is
+   I.M.Cheater: aspect 13 against 0). So on each record there is `raw`, its
+   32 bytes, and the writer starts from that copy and lays the named fields
+   back over it. That makes `write(parse(x))` exactly `x` for any record,
+   named fields or not, and it makes an edit touch only the bytes the edit is
    about -- which for a file whose format is two thirds understood is the
    only honest way to write one back.
 
@@ -2206,12 +2203,12 @@ function writeDelverCharacterRecords(records) {
   return out;
 }
 
-/* A SAVED GAME MADE FROM THE SCENARIO, with no save to start from
-   (7 October 2026). A new game's save is eleven resources, and all but the
-   hero follow from the scenario file; what each is was measured against a
-   save the game wrote at a new game, and a file built this way was loaded
-   by the game and saved back (the workbench's GRIMOIRE-NOTES.md, under
-   `grimoire/generator-lqv9eo`, has both).
+/* A SAVED GAME MADE FROM THE SCENARIO, with no save to start from (7
+   October 2026). A new game's save is eleven resources. Everything in it
+   except the hero follows from the scenario file. What each is was
+   measured against a real save of a new game, and one made this way was
+   loaded in the game and saved back (both are in the workbench's
+   GRIMOIRE-NOTES.md, under `grimoire/generator-lqv9eo`).
 
      0x8100+zone  the hero's zone's list, the scenario's byte for byte
      0x8200+zone  that zone's map memory, a bit a square, none seen
@@ -2226,16 +2223,17 @@ function writeDelverCharacterRecords(records) {
      0x0400       Char, then Mons, FXQ and Wind empty, and Grem with every
                   gremlin cleared (state 2, no frame)
 
-   The other characters are left where the scenario has them. The game
-   places the cast by its schedules when the file loads (126 of them moved
-   in the trial), so placing them here would only be a second opinion.
+   The other characters are left where they are in the scenario. The cast
+   is placed by its schedules when the player loads the file (126 of them
+   moved in the trial), so placing them here would only be a second
+   opinion.
 
-   Every figure from the game is an argument: the hero's fields are the
+   Every number from the game is an argument: the hero's fields are the
    creation script's, read by the page (heroCreationRules), and karma,
    difficulty, the clock and the day come in `o`. What is written in
-   here is structure: the lengths the program gives each segment
+   here is structure: the length of each segment in the program
    (save-format.md, *The write map*) and the empty patterns. Returns the
-   file, or null when the scenario lacks a piece. */
+   file, or null when a piece is missing from the scenario. */
 /* The characters' prop list, 0xF306, as a save has it for a character
    table and the hero's zone: record i a first byte and bytes 1 to 5 of
    character i's record. A separate function so that the rule can be held
@@ -2244,14 +2242,14 @@ function delverCharacterPropList(f9, zone) {
   const f6 = new Uint8Array(256 * 16);
   for (let i = 0; i < 256; i++) {
     const r = f9.subarray(i * DELV_CHAR_RECORD, i * DELV_CHAR_RECORD + 6);
-    // Whether a record is a character at all is its byte 7, as a real new
-    // game's list has it (8 October 2026): 1 in every record the list
-    // gives a first byte, 0 in the rest, one of which has a zone and
-    // nothing else. The rule had been "below 129", which is where the
-    // shipped table happens to stop. Two characters of the shipped cast
-    // still differ from a real new game's list, 92 and 125, both listed
-    // with no square: where the hour's schedule put them, which the game
-    // works out again when it loads the file.
+    // Whether a record is a character at all is its byte 7, as in the
+    // list of a real new game (8 October 2026): 1 in every record with a
+    // first byte in the list, 0 in the rest, one of which has a zone and
+    // nothing else. "Below 129" is only where the shipped table happens
+    // to stop. Two characters of the shipped cast still differ from a
+    // real new game's list, 92 and 125, both listed with no square: they
+    // are at their place in the hour's schedule, which is worked out
+    // again when the player loads the file.
     const live = i === 0 || f9[i * DELV_CHAR_RECORD + 7] !== 0;
     f6[i * 16] = i === 0 ? 0x1C : !live ? 0 : r[0] === zone ? 0x42 : 0xFF;
     if (live && (r[0] || i === 0)) f6.set(r.subarray(1, 6), i * 16 + 1);
@@ -2312,16 +2310,13 @@ function buildNewGameSave(arc, o) {
   hero.raw[21] = hero.proptype & 0xFF;
   if (o.archetype !== undefined) hero.raw[29] = o.archetype & 0xFF;
   records[0].zone = zone;
-  /* Companions (8 October 2026): `party` is [{ index, x, y }]. Each is
-     stood in the hero's zone and given what a party member's record has
-     and the scenario's has not, measured on the three companions of a
-     player's save of 2001 against their shipped records: the bits of
-     byte 8 in the hero's record (0xC0, of which 0x40 is "in the
-     party"), behaviour 1 at byte 22, which is the follower's
-     (behaviours.md), and the hero's alignment at byte 25. Their other
-     differences in that save are wear: experience, level, what they
-     hold, and nutrition, which is given here as the hero's. A real save also has a Mons entry apiece; the game makes one
-     when it loads a file without (the run in game_check.mjs). */
+  /* Companions (8 October 2026): `party` is [{ index, x, y }]. Each is stood in the hero's zone and given
+     what is in a party member's record and not in the scenario's, measured on the three companions of a
+     player's save of 2001 against their shipped records: the bits of byte 8 in the hero's record (0xC0, of
+     which 0x40 is "in the party"), behavior 1 at byte 22, which is the follower's (behaviors.md), and the
+     hero's alignment at byte 25. Their other differences in that save are wear: experience, level, what they
+     hold, and nutrition, which is given here as the hero's. There is also a Mons entry apiece in a real save;
+     it is made when the player loads a file without one (the run in game_check.mjs). */
   for (const c of o.party || []) {
     const r = records[c.index];
     if (!r || c.index < 2 || !delverCharacterInUse(r)) return null;
@@ -2395,20 +2390,21 @@ function buildNewGameSave(arc, o) {
                and no exits; 0x81zz, one record of zeros, since the writer
                drops an empty resource and the program was not shown to
                take a zone with no list, or the eggs of `eggs`, each
-               { x, y, type, behaviour }, one creature apiece; 0xF009 with every character but
+               { x, y, type, behavior }, one creature apiece; 0xF009 with every character but
                record 0 and the hero zeroed, and the hero stood at (x, y);
                0xF00B with no schedule for anyone
      handed in `zoneScript`, the zone's entry script, and `creation`,
-               0x1801 as it is to be written. Both are code, which this
-               file does not write: the page assembles the first and cuts
-               the opening slideshow out of the second (newScenarioBytes)
+               0x1801 as it is to be written. Both are code, which is
+               not written in this file: on the page the first is
+               assembled and the opening slideshow is cut out of the
+               second (newScenarioBytes)
      kept      everything else, as it is
 
-   A file made this way started a new game in the fork, and the hero
-   walked and was saved (utilities/game_check.mjs). Kept scripts still name
-   the zones and people that are gone; the run met none, and none was
-   looked for beyond it. Zone 0 cannot be the zone: a character record's zone 0 is "placed
-   nowhere". Returns the file, or null when the scenario lacks a piece. */
+   One made this way was the start of a new game in the fork, and the hero walked and was
+   saved (utilities/game_check.mjs). Kept scripts still name the zones and people that are
+   gone; the run met none, and none was searched for beyond it. Zone 0 cannot be the zone:
+   a character record's zone 0 is "placed nowhere". Returns the file, or null when a piece
+   is missing from the scenario. */
 function buildNewScenario(arc, o) {
   const base = delverArchiveSpec(arc.bytes);
   if (!base) return null;
@@ -2422,24 +2418,25 @@ function buildNewScenario(arc, o) {
   if (!o.zoneScript || !o.zoneScript.length) return null;
   hero.x = o.x; hero.y = o.y;
   // The cast kept: `cast` is [{ index, x, y }], each a character of the open
-  // scenario stood in the zone as its record has it, with its conversation.
+  // scenario stood in the zone with the rest of their record, and their
+  // conversation.
   const stay = new Map();
   for (const c of o.cast || []) if (c.index > 1 && records[c.index] && c.x >= 0 && c.y >= 0 && c.x < w && c.y < h) stay.set(c.index, c);
   for (const [i, c] of stay) { records[i].zone = hero.zone; records[i].x = c.x; records[i].y = c.y; }
   const cast = writeDelverCharacterRecords(records);
   for (let i = 2; i * DELV_CHAR_RECORD < cast.length; i++) if (!stay.has(i)) cast.fill(0, i * DELV_CHAR_RECORD, (i + 1) * DELV_CHAR_RECORD);
   // `tiles`, a map word a square, row by row, where the zone is somebody's
-  // drawing (a map brought in from another editor); else the one tile.
+  // drawing (a map from another editor); else the one tile.
   if (o.tiles && o.tiles.length !== w * h) return null;
   const map = new Uint8Array(32 + w * h * 2);
   map[0] = w >> 8; map[1] = w & 0xFF; map[2] = h >> 8; map[3] = h & 0xFF;
   for (let i = 0; i < w * h; i++) { const t = o.tiles ? o.tiles[i] : o.tile; map[32 + i * 2] = (t >> 8) & 0xFF; map[33 + i * 2] = t & 0xFF; }
 
   // The creatures asked for, each an egg certain to hatch with one creature
-  // in it, as the shipped hatcheries are written (save-format.md, *Kind 0
-  // is the hatchery*): the egg 0x42 with 100 in Data2, and the record inside
-  // it flagged 0x08, its location's low half-word the egg's index plus 0x100
-  // under a 1, its Data1 the behaviour the creature starts with.
+  // in it, as the shipped hatcheries are written (save-format.md, *Kind 0 is
+  // the hatchery*): the egg 0x42 with 100 in Data2, and the record inside it
+  // flagged 0x08, its location's low half-word the egg's index plus 0x100
+  // under a 1, its Data1 the creature's starting behavior.
   // An egg may have a chance under 100 and a stock over 1. Things placed
   // (`props`, each { x, y, type, aspect, rotated }) come after the eggs, as
   // plain records on the floor with no data.

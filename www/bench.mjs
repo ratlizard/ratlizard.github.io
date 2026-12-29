@@ -1,4 +1,4 @@
-// Node runner for the same module the page loads: boots the archive and runs
+// Node runner for the page's module: boots the archive and runs
 // the guest headless for N instructions, reporting the executor's rate under
 // V8. Usage: node bench.mjs <archive> [instructions] [frame.ppm]
 import { readFileSync, writeFileSync } from 'node:fs';

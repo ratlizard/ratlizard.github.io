@@ -1,5 +1,5 @@
-// Do two fingers zoom without clicking, and does one finger still land where
-// it touches? Boots the real page in headless Chrome at a phone's portrait
+// Do two fingers zoom without a click? Does one finger still land where it
+// touches? Boots the real page in headless Chrome at a phone's portrait
 // size with touch emulated, lets the game reach its start board, and drives
 // touches through the protocol while counting every press and release that
 // reaches the module:
@@ -8,11 +8,11 @@
 //   - the finger left on the glass after a pinch neither presses nor clicks;
 //   - a tap on the zoomed screen presses the guest pixel under it, worked out
 //     here from the transform independently of the page's guestPoint;
-//   - a finger that moves at once presses at once, where it landed;
+//   - a finger that moves immediately presses immediately, where it landed;
 //   - pinching back out returns the screen to fitting the stage.
 //
-// The negative control is a second finger that comes down after the page has
-// stopped waiting for one: that must reach the module as a press and a
+// The negative control is a second finger that comes down after the page's
+// wait for one is over: that must reach the module as a press and a
 // release, which shows the count sees presses at all.
 //
 // It needs Google Chrome, `www/cythera_web.wasm` and the game archive, and reports
@@ -152,14 +152,15 @@ check(got.length === 2 && down && Math.abs(down[1] - expect[0]) <= 1 && Math.abs
   'a tap on the zoomed screen presses the pixel under it',
   down ? `pressed (${down[1]},${down[2]}), under the finger (${expect[0]},${expect[1]}), at scale ${z.s.toFixed(2)}` : JSON.stringify(got));
 
-// ---- a finger that moves at once ---------------------------------------------
+// ---- a finger that moves immediately
+// ---------------------------------------------
 const D = [box.left + box.w * 0.5, box.top + box.h * 0.7];
 const dExpect = await run(`guestPoint({ clientX: ${D[0]}, clientY: ${D[1]} })`);
 await touch('touchStart', [D]); await touch('touchMove', [[D[0] + 30, D[1]]]);
 await sleep(20);
 got = await io();
 const early = got.find(e => e[0] === 'down');
-check(early && early[1] === dExpect[0] && early[2] === dExpect[1], 'a finger that moves presses at once, where it landed',
+check(early && early[1] === dExpect[0] && early[2] === dExpect[1], 'a finger that moves presses immediately, where it landed',
   early ? `(${early[1]},${early[2]})` : 'no press within 20 ms of moving');
 await touch('touchEnd', []); await sleep(400); await io();
 

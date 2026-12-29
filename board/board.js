@@ -13,13 +13,13 @@ import { startSaveMirror } from "./saves.js";
 import { startRemote } from "./remote.js";
 
 console.log(`[board] bridge: ${typeof window.BoardSDK}`);
-// The box of facts covers part of the game, so only a test build shows it;
-// every build logs them.
+// The box of facts covers part of the game, so it is shown only in a test
+// build; they are in the log of every build.
 const probe = startProbe(Board, { show: !!REMOTE_URL });
 
 // BUNDLED_TUNES is set by pack.sh when the game's tunes, already played
 // through QuickTime 3's instruments, are packed in tunes/. Without them the
-// page renders the tunes at every launch, since the Board clears the page's
+// tunes are rendered at every launch, since the Board clears the page's
 // storage, and on the Board that is about a minute of music on the wrong
 // instruments. Turning off the page's QuickTime setting skips the rendering,
 // and the page's restoreMusic (patched by pack.sh) adds these to the tunes
@@ -49,8 +49,8 @@ window.boardScreen = (vw, vh) => [
   Math.min(2048, Math.max(480, Math.round(vh * devicePixelRatio))),
 ];
 
-// The pads show only in the page's touch mode, which the page turns on for a
-// coarse pointer. Whether the Board's browser reports one is unknown, and the
+// The pads show only in the page's touch mode, on for a coarse pointer.
+// Whether the Board's browser reports one is unknown, and the
 // Board is played by finger either way.
 document.body.classList.add("touch");
 addKeyboard();

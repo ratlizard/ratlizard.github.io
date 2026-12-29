@@ -1,4 +1,4 @@
-// Boot to the start screen, print the guest's menus as the page sees them,
+// Boot to the start screen, print the guest's menus in the page's form,
 // choose one enabled File item through the runner's MenuSelect path, and
 // prove the guest is still running. Usage: node menus_smoke.mjs <archive>
 import { readFileSync } from 'node:fs';

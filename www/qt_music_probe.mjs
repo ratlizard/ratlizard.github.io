@@ -3,7 +3,7 @@
 // qt_music_smoke.mjs proves the render and the install under Node. This is
 // the rest, which only a browser has: the worker starting and importing its
 // scripts, the instruments fetched from archive.org and kept in IndexedDB,
-// each tune installed while the game runs, and a second visit that fetches
+// each tune installed during the game, and a second visit that fetches
 // nothing and has the theme before the title screen requests it. Then the
 // Music panel's checkbox off, which has to leave no render installed.
 //
@@ -35,7 +35,7 @@ for (const [what, path] of [['Google Chrome', CHROME], ['the built module', join
 // ---- the plumbing: a page served over http, and CDP over a WebSocket -------
 // The page is served rather than opened as a file because `instantiateStreaming`
 // needs a wasm content type, and Chrome is driven over the protocol rather than
-// by a driver library so that this file has no dependencies.
+// by a driver library so that there are no dependencies here.
 const PORT = 8751, CDP = 9351;
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'],
   { cwd: here, stdio: 'ignore' });
@@ -118,7 +118,7 @@ await run(`localStorage.setItem('qtmusic', '0')`);
 await start();
 await sleep(15000);
 const plain = await run(`mem.buffer.byteLength >> 20`);
-(await run(`wasm.cw_tune_count()`)) === 0 ? ok('the checkbox off at boot', `no tune installed; the module's heap is ${plain} MB`)
+(await run(`wasm.cw_tune_count()`)) === 0 ? ok('the checkbox off at boot', `no tune installed, the module's heap is ${plain} MB`)
   : fail('the checkbox off at boot', 'a tune was installed');
 await run(`localStorage.removeItem('qtmusic')`);
 
@@ -128,20 +128,21 @@ let lines;
 try {
   await waitFor(async () => DONE.test(await log()), 'the tunes to be rendered', 300000, 1000);
   lines = await music();
-  if (!lines.some(l => l.includes('fetching QuickTime 3'))) fail('first visit', 'the instruments were not fetched: ' + lines.join(' | '));
+  if (!lines.some(l => l.includes('fetching QuickTime 3'))) fail('first visit', 'the instruments were not fetched, ' + lines.join(' | '));
   else ok('first visit', lines.join(' | '));
   const rows = await table();
   const on = rows.filter(t => t.includes('QuickTime')).length;
   on === rows.length && rows.length === 11 ? ok('the Music panel', `${on} of ${rows.length} tunes on QuickTime's instruments`)
-    : fail('the Music panel', `${on} of ${rows.length} rows say QuickTime: ${rows.join(' | ')}`);
+    : fail('the Music panel', `${on} of ${rows.length} rows are QuickTime, ${rows.join(' | ')}`);
 } catch (e) { fail('first visit', e.message + ': ' + (await music()).join(' | ')); }
 
-// ---- a second visit: the instruments are kept, and the theme is in before the game starts
+// ---- a second visit: the instruments are kept, and the theme is in before the start of
+// the game
 await start();
 try {
   const early = await run(`qt.installed.size`);
-  early >= 1 ? ok('second visit', `${early} tune(s) installed by the time the game started`)
-    : fail('second visit', 'the game started with no render installed');
+  early >= 1 ? ok('second visit', `${early} tune(s) installed by the start of the game`)
+    : fail('second visit', 'there was no render installed at the start of the game');
   await waitFor(async () => DONE.test(await log()), 'the tunes to be rendered', 120000, 500);
   lines = await music();
   lines.some(l => l.includes('fetching')) ? fail('second visit', 'fetched the instruments again') : ok('second visit', lines.join(' | '));

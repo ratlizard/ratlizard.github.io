@@ -1,7 +1,8 @@
 // The audio ring, lifted out of index.html and run here.
 //
-// The page used to hand the speaker one AudioBufferSourceNode per animation
-// frame. Splicing nodes end to end puts a full-scale step at every join --
+// The first version had one AudioBufferSourceNode per animation frame for
+// the speaker. Splicing nodes end to end puts a full-scale step at every
+// join --
 // measured in Chrome against a 440 Hz sine, offline, the second differences
 // at the joins were 26x those mid-chunk, a step of 0.51 on an amplitude of
 // 0.5, sixty times a second. That was the crackle, and neither resampling the

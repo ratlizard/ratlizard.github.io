@@ -42,7 +42,7 @@ let failures = 0;
 const fail = (what, why) => { failures++; console.error(`FAIL ${what}: ${why}`); };
 const ok = (what, detail) => console.log(`  ok   ${what}${detail ? '  — ' + detail : ''}`);
 
-// ---- 1. the vendored scripts, loaded as the page loads them ----------------
+// ---- 1. the vendored scripts, loaded in the page's order ----------------
 const ORDER = ['mac-bytes.js', 'mac-resfork.js', 'mac-containers.js', 'mac-stuffit.js', 'delv-archive.js'];
 const html = readFileSync(join(here, 'index.html'), 'utf8');
 const tagged = [...html.matchAll(/<script src="delv\/([^"]+)"><\/script>/g)].map(m => m[1]);
@@ -62,7 +62,7 @@ for (const n of ['mergeDelverPatch', 'delverArchiveSpec', 'writeDelverArchive',
                  'looksLikeBinHex', 'binhexDecode', 'binhexSplitForks',
                  'looksLikeStuffIt', 'parseStuffItArchive', 'macBinaryForks'])
   if (!has(n)) fail('after loading delv/', `${n} is not defined`);
-if (!failures) ok('they define what the page calls', '9 functions');
+if (!failures) ok('everything for the page is defined in them', '9 functions');
 
 // ---- 2. the module exports the page calls ---------------------------------
 const wasmPath = join(here, 'cythera_web.wasm');
@@ -108,22 +108,24 @@ else {
     else { ok('the published .hqx opens to the patch inside', `${got.name}, ${got.bytes.length.toLocaleString()} B`); opened = got.bytes; }
   }
 
-  // The bare patch. It used to come only from a file left in TMPDIR by a run
-  // of grimoire's check, and two things were wrong with that. macOS purges
-  // TMPDIR by deleting the files and keeping the directories, so the file goes
-  // and everything below here skips -- which prints and reads as a pass. And
+  // The bare patch. For a time its only source was the copy in TMPDIR after
+  // a run of grimoire's check, and two things were wrong with that. macOS
+  // purges
+  // TMPDIR by deleting the files and keeping the directories, so the patch was
+  // gone and everything below here was skipped -- which looked like a pass.
+  // And
   // it made this repository's check depend on another repository's having been
   // run, which stopped being true when grimoire's check stopped leaving one.
-  // The patch is inside the .hqx above and this page can open it now, so that
-  // is where it comes from; the unpacked file is still taken when it is there.
+  // The patch is inside the .hqx above and can now be opened on this page, so
+  // that is its source; the unpacked file is still in use when it is there.
   const unpacked = join(process.env.TMPDIR || '/tmp', 'cythera_patch_check', 'pumpkin', 'Patches', 'Pumpkin Patch');
   const patch = opened || (existsSync(unpacked) ? new Uint8Array(readFileSync(unpacked)) : null);
   if (!patch) {
-    console.log('  skip  no patch to wrap: neither the published .hqx nor an unpacked copy is here');
+    console.log('  skip  no patch to wrap, since neither the published .hqx nor an unpacked copy is here');
   } else {
     const bare = unwrap('Pumpkin Patch', patch);
     if (bare.bytes.length !== patch.length) fail('the bare patch', 'it was unwrapped as something');
-    else ok('the bare patch passes through untouched', bare.bytes.length.toLocaleString() + ' B');
+    else ok('the bare patch is unchanged after unwrapping', bare.bytes.length.toLocaleString() + ' B');
 
     // The same patch inside MacBinary: the wrapper the page's export
     // writes, so a patch exported from one browser and given to another works.

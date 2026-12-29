@@ -6,7 +6,8 @@
 //   touch     finger frames played into the SDK's touch channel the way the
 //             Board sends them, with no pointer events from the browser,
 //             start the game, open and close the menu and reach the canvas;
-//   keyboard  the Type button shows the drawn keyboard, its keys reach the
+//   keyboard a press of Type brings up the drawn keyboard, its keys reach
+//   the
 //             page's typing path, and the hidden input is never focused;
 //   saves     a real character written to the browser store is copied to a
 //             Board save; with the browser store emptied, a reload writes it
@@ -15,8 +16,7 @@
 //
 // The stand-in's saves are kept in localStorage, so they outlive a reload as
 // the Board's would. A tap on an empty part of the bar must open nothing, and
-// the emptied store must not remove any Board save; those are the runs where
-// the check can fail.
+// the emptied store must not remove any Board save; those are the controls.
 //
 // Usage: node board_check.mjs        (after ./pack.sh)
 //   CHARACTER  a saved character as data.fork, resource.fork and
@@ -77,7 +77,7 @@ const run = async expr => {
 // in the SDK's JSON form ({c: [{id, x, y, o, t, p, g, touched}]}), and a save
 // system in localStorage. The Board sends a contact only when it changes,
 // Began 1, Moved 2, Ended 3, and answers an async call with a request number
-// at once and the result later, through window.__board.resolve.
+// immediately and the result later, through window.__board.resolve.
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `
   const S = () => JSON.parse(localStorage.getItem('__standin') || '{"n":0,"saves":{}}');
   const keep = s => localStorage.setItem('__standin', JSON.stringify(s));
@@ -146,20 +146,21 @@ const size = await run(`(() => { const c = document.getElementById('screen'), r 
 check(size[0] === size[4] && size[1] === size[5] && size[0] === size[2] && size[1] === size[3],
   `the game is the stage's ${size[4]}x${size[5]}, drawn one to one`, `the game ${size[0]}x${size[1]}, drawn at ${size[2]}x${size[3]}, stage ${size[4]}x${size[5]}`);
 check(await run(`!document.getElementById('boardprobe')`), 'a build without REMOTE puts no probe box on the page', 'the box is there');
-// Cythera's bottom panels start at about 934 px of the panel's 1080.
+// The top of Cythera's bottom panels is at about 934 px of the panel's
+// 1080.
 const padBottoms = await run(`[...document.querySelectorAll('#move, #act')].map(p => Math.round(p.getBoundingClientRect().bottom))`);
 check(padBottoms.length === 2 && padBottoms.every(b => b > 0 && b <= 925), 'the pads end above the game\'s bottom panels', padBottoms.join(','));
 const how = await probeFact('touch');
 check(how === 'replayed from Board.input', 'the adapter settled on replaying fingers', String(how));
 await tap(W - 40, 20);
-check(!await shown('#menupanel'), 'a finger on an empty part of the bar opens nothing', 'the menu panel opened');
+check(!await shown('#menupanel'), 'a finger on an empty part of the bar opens nothing', 'the menu panel is open');
 await tapOn('#menubtn');
-check(await shown('#menupanel'), 'a finger on Menu opens its panel', 'the panel did not open');
+check(await shown('#menupanel'), 'a finger on Menu opens its panel', 'the panel is closed');
 await tapOn('#menuclose');
 check(!await shown('#menupanel'), 'a finger on Close shuts it', 'the panel stayed open');
 const before = await run(`__canvasDowns`);
 await tapOn('canvas');
-check(await run(`__canvasDowns`) > before, 'a finger on the game reaches the canvas', 'no pointerdown reached the canvas');
+check(await run(`__canvasDowns`) > before, 'the canvas is under a finger on the game', 'no pointerdown reached the canvas');
 
 // ---- keyboard --------------------------------------------------------------
 await run(`window.__typed = []; { const real = typeChar; typeChar = ch => { __typed.push(ch); real(ch); }; }
@@ -221,14 +222,14 @@ const back = await run(`new Promise(res => { const r = indexedDB.open('cythera-s
 check(back === expected, `${NAME} is back in the browser store byte for byte`, `${back} against ${expected}`);
 await waitFor(() => run(`document.body.classList.contains('playing')`), 'play to start', 60000).catch(() => {});
 const bootLine = await run(`(document.getElementById('log').textContent.match(/(\\d+) save file\\(s\\) restored/) || [])[1]`);
-check(Number(bootLine) === boardCount, `Play waited for the restore: the game booted with all ${boardCount} files on its disk`, `the boot line has ${bootLine}`);
+check(Number(bootLine) === boardCount, `Play waited for the restore, with all ${boardCount} files on the disk at boot`, `${bootLine} in the boot line`);
 await sleep(12000);
 check((await run(`__standinSaves()`)).length === boardCount, 'the emptied browser store removed no Board save', `${(await run(`__standinSaves()`)).length} left of ${boardCount}`);
 
 await run(`listSaves().then(rs => { const rec = rs.find(r => r.path.endsWith('/' + ${JSON.stringify(NAME)})); return rec && deleteSave(rec); })`);
 try {
   await waitFor(() => run(`!__standinSaves().includes(${JSON.stringify(NAME)})`), 'the Board save to go', 25000, 500);
-  ok(`deleting ${NAME} in the Saves panel removes its Board save`);
+  ok(`the Board save of ${NAME} is gone after Delete in the Saves panel`);
 } catch (e) { fail('a delete reaching the Board', e.message); }
 check((await run(`__standinSaves()`)).length === boardCount - 1, 'and no other Board save', `${(await run(`__standinSaves()`)).length} left`);
 

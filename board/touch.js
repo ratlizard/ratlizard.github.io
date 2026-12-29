@@ -8,8 +8,9 @@
 // replayed from then on; with none in that time, every finger is replayed. A
 // first tap shorter than WAIT is lost.
 //
-// A replayed finger is a pointer the browser has never seen, so its
-// setPointerCapture would throw. Capture for replayed ids is kept here
+// A replayed finger is a pointer the browser has never seen, so with
+// setPointerCapture there would be an exception. Capture for replayed
+// ids is kept here
 // instead, and their moves and lifts go to the capturing element as a real
 // captured pointer's would.
 //
@@ -46,8 +47,8 @@ function keepCapture() {
 const toPage = (c) => [c.x * innerWidth / screen.width, c.y * innerHeight / screen.height];
 
 // Returns a function taking one frame's finger contacts ({contactId, x, y}).
-// A finger new to the list goes down, one that moved moves, and one no longer
-// in the list is lifted where it was last seen.
+// A finger new to the list is pressed, one that moved is moved, and one
+// missing from the list is lifted where it was last seen.
 export function makeReplayer() {
   keepCapture();
   const fingers = new Map(); // contactId -> { id, x, y, x0, y0, target }

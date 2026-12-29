@@ -13,12 +13,12 @@
 #          fetches from archive.org instead)
 #   QT     QuickTime 3's installer, QUICKTIM.EXE, whose instruments the
 #          music is played on (default: a copy in board/.cache/, else the one
-#          grimoire's suite leaves in $TMPDIR). The Board clears the page's
+#          from grimoire's suite in $TMPDIR). The Board clears the page's
 #          storage at every launch, so a copy fetched from archive.org would be
 #          fetched again each time. QT= leaves it out.
 #   TUNES  a folder of the game's tunes already played through QuickTime 3's
 #          instruments, one WAV named for each tune's checksum (default: the
-#          workspace's tune-library-qt/, which DISK.md says how to rebuild).
+#          workspace's tune-library-qt/, with its rebuild in DISK.md).
 #          With it QT is left out, since nothing on the Board renders tunes.
 #          TUNES= leaves them out.
 #   REMOTE a test build only: ws://<this computer>:8765, the address of
@@ -72,7 +72,8 @@ npx esbuild board.js --bundle --format=iife --outfile=dist/board.js --log-level=
 # board.js goes after the markup and before every other script, for the
 # reason in the comment at the top of board.js.
 # With QT, the page's one address for the instruments becomes the bundled copy.
-# With TUNES, restoreMusic adds the bundled tunes (board.js) to the stored ones.
+# With TUNES, the bundled tunes are added to the stored ones in restoreMusic
+# (board.js).
 tunes_hook='s#^  try { recs = await listMusic(); } catch (e) { return 0; }$#&\
   if (window.boardTunes) recs = recs.concat(await window.boardTunes());#'
 [ "$tunes" = true ] || tunes_hook=''

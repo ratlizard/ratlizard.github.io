@@ -1,5 +1,5 @@
-// Drive the wall-clock path the page uses: cw_run with a tick deadline and an
-// audio budget, ~3 simulated seconds, then click Open Game's neighbourhood and
+// Drive the page's wall-clock path: cw_run with a tick deadline and an
+// audio budget, ~3 simulated seconds, then click Open Game's neighborhood and
 // press a key, to prove none of it panics.
 import { readFileSync } from 'node:fs';
 const wasmBytes = readFileSync(new URL('./cythera_web.wasm', import.meta.url));

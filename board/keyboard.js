@@ -4,12 +4,14 @@
 // conversation. On a phone the player's Type button focuses a hidden input
 // (#kb) to raise the phone's keyboard, and the page sends whatever is typed
 // into it to the game. The Board's documentation has no on-screen keyboard,
-// so on the Board the Type button shows this one instead, and its keys go
+// so on the Board this one is under the Type button instead, and its keys
+// go
 // through the same input: a character as an input event, Backspace and
 // Return as keydown events, which the page's listeners on #kb already handle.
 //
-// The pad is added to #hud before the page's script runs, so the page's pad
-// code makes it draggable by its title and stores where it was put.
+// The pad is added to #hud before the run of the page's script, so it is
+// draggable by its title and its place is stored, the same as for the
+// page's pads.
 
 const ROWS = [
   ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", ["Backspace", "⌫", 1.5]],

@@ -4,7 +4,7 @@
 <title>Cythera, systemless, in the browser</title>
 <style>
   /* The page is exactly as tall as the phone shows and never scrolls: the bar
-     is as tall as it needs, the game fills the rest, and nothing can end up
+     is as tall as it needs, the rest is the game's, and nothing can end up
      below the fold. `dvh` rather than `vh` because on iOS `100vh` is the
      viewport with the browser's toolbars retracted -- taller than what is on
      the screen while they are up -- which put the bottom of the game, the
@@ -25,7 +25,7 @@
   #barrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   /* The bar's controls were browser-default buttons on a dark ground, which
      read as an unfinished page rather than a quiet one. These are the same
-     controls, in the page's colours. */
+     controls, in the page's colors. */
   #bar button, #bar .linkbtn { font: inherit; color: #ddd; background: #232323; border: 1px solid #3a3a3a; border-radius: 7px; padding: 5px 11px; cursor: pointer; -webkit-appearance: none; appearance: none; line-height: 1.3; }
   #bar .linkbtn { text-decoration: none; display: inline-block; }
   #bar button:hover:not(:disabled), #bar .linkbtn:hover { background: #2d2d2d; border-color: #4c4c4c; }
@@ -34,13 +34,13 @@
   #bar button[aria-pressed="true"] { background: #2f3f55; border-color: #4a6a90; color: #eef3fa; }
   #bar button:focus-visible, #bar .linkbtn:focus-visible { outline: 2px solid #6a8fd0; outline-offset: 1px; }
   /* Start is the one thing to press on an empty page, so it is the one
-     control that is coloured, and it goes once the game is running. */
+     control in color, and it is hidden once the game is running. */
   #bar button#play { background: #2f4a2f; border-color: #4a6b42; color: #eaf3e6; font-weight: 600; }
   #bar button#play:hover:not(:disabled) { background: #395a37; }
   #stat { color: #9a9a9a; }
   /* On a phone the bar's eight controls wrapped to two rows and took 76 px of
      a 720 px screen away from the game. One row that scrolls sideways
-     instead: nothing is lost and the game has the full height. The row scrolls
+     instead: nothing is lost and the full height is there for the game. The row scrolls
      inside the bar rather than being the bar, so an arrow can sit over
      each end of it, shown only while the row goes on past that end; a tap
      on it scrolls the row. */
@@ -58,14 +58,14 @@
   #bar #barright { right: env(safe-area-inset-right); text-align: right; padding: 0 7px 0 0; background: linear-gradient(to left, #111 55%, rgba(17,17,17,0)); }
   #bar.more-left #barleft, #bar.more-right #barright { display: block; }
   /* The stage is whatever height is left, and the canvas is the stage. The
-     drawn picture is centred and letterboxed by object-fit, which is what
+     drawn picture is centered and letterboxed by object-fit, which is what
      guestPoint's mapping already assumes. */
   #stage { flex: 1 1 auto; min-height: 0; box-sizing: border-box;
            padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   /* A drag out of the game's inventory bar is a press, a move and a release,
      and iOS will take that gesture away as a text selection or a callout
-     unless the page prevents it -- the pointer stream is cancelled part way and
-     the game sees a click rather than a drag. The pads say this for
+     unless the page prevents it -- the pointer stream is canceled part way and
+     in the game there is a click rather than a drag. The pads say this for
      themselves; the canvas never did. */
   canvas { display: block; image-rendering: pixelated; width: 100%; height: 100%; object-fit: contain; touch-action: none; background: #000;
            user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -137,7 +137,7 @@
      border either side, both times. The 48 px top was an estimate of the bar's
      height, the same estimate the canvas made in 40 px, and it was wrong by
      36 on a phone, so the bar is measured instead (`--bar`). And a panel
-     centred on the window is not centred on what the window shows: in
+     centered on the window is not centered on the visible part: in
      landscape a strip down one side is under the camera housing. */
   .panel { position: fixed; z-index: 5; box-sizing: border-box; overflow: auto;
     top: calc(var(--bar, 41px) + 7px);
@@ -190,14 +190,14 @@
 <div id="cheatpanel" class="panel" hidden>
   <div class="row"><b>Cheats</b> <span class="dim">the game's cheat mode, read out of its executable</span> <button id="cheatclose">Close</button></div>
   <div class="row" id="cheatstatus"></div>
-  <div class="row"><button id="cheatenable">Enable cheat mode in the preferences and reload</button> <span class="dim">sets bit 0 of the fourth byte of UI Prefs, which nothing in the game sets, and the game reads it at launch</span></div>
+  <div class="row"><button id="cheatenable">Enable cheat mode in the preferences and reload</button> <span class="dim">sets bit 0 of the fourth byte of UI Prefs, read only at launch and set by no menu in the game</span></div>
   <div class="row"><button id="cheatcode">Type the code (©gra)</button> <span class="dim">in the map window, with a game open, and "Cheat mode activated." appears in the log</span></div>
-  <div class="row"><b>Cheat keys</b> <span class="dim">each is Option plus a letter. Where a key needs a number, the game reads what you type next (Type button), in hex unless marked decimal</span></div>
+  <div class="row"><b>Cheat keys</b> <span class="dim">each is Option plus a letter. For a key with a number, type the number next (Type button), in hex unless marked decimal</span></div>
   <div id="cheatkeys" class="grid" style="grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));"></div>
 </div>
 <div id="savespanel" class="panel" hidden>
   <div class="row"><b>Saves</b> <span id="savesnote"></span> <button id="savesclose">Close</button></div>
-  <div class="row">Stored in this browser for this copy of the game, and written back to the game's disk when the page opens. <label><input type="checkbox" id="showall"> show the auto-save and settings</label></div>
+  <div class="row">Stored in this browser for this copy of the game, and written back to the game's disk at the start. <label><input type="checkbox" id="showall"> show the auto-save and settings</label></div>
   <div class="row"><label><button id="importbtn">Import a character (.bin or .zip)</button><input type="file" id="importfile" accept=".bin,.zip,application/x-macbinary,application/zip,application/octet-stream" hidden></label></div>
   <table id="savestable"></table>
 </div>
@@ -224,22 +224,22 @@
 <input id="kb" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Type into the game">
 <div id="musicpanel" class="panel" hidden>
   <div class="row"><b>Music</b> <span id="musicnote" class="dim"></span> <button id="musicclose">Close</button></div>
-  <div class="row dim">Give it a zip, or files. A file named for the tune it replaces, such as <code>1A2B3C4D.mid</code>, replaces that tune. The page puts anything else in track order, and the first eleven become the game's eleven tunes. MIDI plays on the built-in instruments, and recordings in any format this browser can decode play as they are. The game still chooses which tune plays, when it starts and how loud it is. A tune already playing changes when it next starts.</div>
+  <div class="row dim">Give it a zip, or files. A file named for the tune it replaces, such as <code>1A2B3C4D.mid</code>, replaces that tune. The page puts anything else in track order, and the first eleven become the game's eleven tunes. MIDI plays on the built-in instruments, and recordings in any format this browser can decode play as they are. The choice of tune, its start and its volume are still up to the game. A tune already playing changes when it next starts.</div>
   <div class="row"><label><input type="checkbox" id="qtmusic" checked> Play the Game's Music on QuickTime's Instruments</label> <span id="qtnote" class="dim"></span></div>
   <div class="row dim">The game's tunes hold notes, not sound. QuickTime played them on a set of sampled instruments, which this page fetches from archive.org's copy of the QuickTime 3 CD (a single download of 7 MB). The built-in instruments play until the download is done. If the fetch fails, choose <code>QUICKTIM.EXE</code> or <code>QuickTimeMusicalInstruments.qtx</code> below.</div>
   <div class="row"><label><button id="musicfilebtn">Choose a zip, .mid or .wav</button><input type="file" id="musicfile" accept=".zip,.mid,.midi,.wav,.exe,.qtx" multiple hidden></label></div>
   <div class="row"><select id="musicsource" aria-label="Where to get tunes"></select> <a id="musicdownload" class="linkbtn" target="_blank" rel="noopener">Download</a> <button id="musicfetch">Fetch</button></div>
   <div class="row"><input id="musicurl" type="url" placeholder="https://… any other zip"> <button id="musicload">Fetch</button></div>
   <div class="row" id="musicnews" role="status" hidden></div>
-  <div class="row dim">cytheraguides.com does not allow another site to read its files, so Fetch fails there. <b>Download</b> opens the chosen set in a new tab. Save it, then use <b>Choose a zip</b> above. Fetch stays for a site that does allow it.</div>
+  <div class="row dim">cytheraguides.com does not allow another site to read its files, so Fetch fails there. <b>Download</b> opens the chosen set in a new tab. Save it, then use <b>Choose a zip</b> above. Fetch is still here for the sites with permission.</div>
   <div class="row"><button id="musicclear">Remove all, and play the game's music</button></div>
   <div class="row"><table id="musictable"></table></div>
 </div>
 <div id="patchpanel" class="panel" hidden>
   <div class="row"><b>Patches</b> <span id="patchnote" class="dim"></span> <button id="patchclose">Close</button></div>
-  <div class="row dim">A <b>Magpie patch</b> is the one add-on Cythera has: a file holding replacement art and text, merged into the game's data before it boots. The only one published is the Pumpkin Patch, which puts jack-o’-lanterns and autumn trees in the world. The page writes nothing to your copy of the game. The merge happens here, each time the page loads.</div>
+  <div class="row dim">A <b>Magpie patch</b> is the one add-on for Cythera, a file of replacement art and text, merged into the game's data before it boots. The only one published is the Pumpkin Patch, which puts jack-o’-lanterns and autumn trees in the world. Nothing is written to your copy of the game. The merge happens here at every visit.</div>
   <div class="row"><label><button id="patchfilebtn">Choose a patch file</button><input type="file" id="patchfile" hidden></label></div>
-  <div class="row dim">Give it the download as it comes. The page opens a <code>.hqx</code>, <code>.sit</code> or <code>.bin</code>, and a patch already out of its wrappers. Where a <code>.sit</code> has several files in it, the page uses the first that is a patch.</div>
+  <div class="row dim">Give it the download as it comes, a <code>.hqx</code>, <code>.sit</code> or <code>.bin</code>, or a patch already out of its wrappers. In a <code>.sit</code> of several files, the first patch is the one in use.</div>
   <div class="row"><table id="patchtable"></table></div>
 </div>
 <div id="log"></div>
@@ -276,10 +276,10 @@ let logCalls = 0;
 // the live player runs Cythera unchanged.
 const CARMEN = !!window.CARMEN;
 const env = { cw_log(p, n) { logCalls++; say(dec.decode(new Uint8Array(mem.buffer, p, n))); },
-  // Lazy CD files (Carmen test build): the module asks for one when the game
-  // first reads it, mid-instruction, so the fetch is synchronous. A
-  // synchronous XHR cannot ask for an ArrayBuffer on the page's thread, so the
-  // bytes come back as a string of one char per byte.
+  // Lazy CD files (Carmen test build): each is fetched at the game's first
+  // read of it, mid-instruction, so the fetch is synchronous. An ArrayBuffer
+  // is not possible from a synchronous XHR on the page's thread, so the bytes
+  // are a string of one char per byte.
   cw_host_lazy_fetch(key, ptr, len) {
     const entry = lazyManifest[key];
     if (!entry) return 0;
@@ -290,7 +290,7 @@ const env = { cw_log(p, n) { logCalls++; say(dec.decode(new Uint8Array(mem.buffe
       x.overrideMimeType('text/plain; charset=x-user-defined');
       x.send();
       const text = x.responseText;
-      if (text.length !== len) { console.log(`[lazy] ${entry.path}: ${text.length} bytes, wanted ${len}`); return 0; }
+      if (text.length !== len) { console.log(`[lazy] ${entry.path}: ${text.length} bytes, not ${len}`); return 0; }
       const dst = new Uint8Array(mem.buffer, ptr, len);
       for (let i = 0; i < len; i++) dst[i] = text.charCodeAt(i);
     } catch (e) { console.log(`[lazy] ${entry.path}: ${e}`); return 0; }
@@ -299,7 +299,8 @@ const env = { cw_log(p, n) { logCalls++; say(dec.decode(new Uint8Array(mem.buffe
     return 1;
   } };
 let lazyManifest = [], lazyLoadMs = 0;
-// Lazy files the module may keep in memory at once; the least recently read
+// The count of lazy files the module may keep in memory together; the least
+// recently read
 // beyond this are dropped between frames.
 const LAZY_BUDGET = 128 * 1048576;
 async function importLazyFiles() {
@@ -355,7 +356,7 @@ async function loadWasm() {
     r = await WebAssembly.instantiateStreaming(fetch(WASM_URL), { env });
   } catch (e) {
     // Safari without a wasm MIME type, or an old cache: fall back to bytes.
-    say(`streaming instantiate failed (${e.message}); loading as bytes`);
+    say(`streaming instantiate failed (${e.message}), loading as bytes`);
     const bytes = await (await fetch(WASM_URL)).arrayBuffer();
     r = await WebAssembly.instantiate(bytes, { env });
   }
@@ -367,21 +368,22 @@ async function loadWasm() {
 }
 const wasmReady = loadWasm().catch(e => { say('no module, ' + e); gameEnded('The player did not load. Check the network and reload the page.'); throw e; });
 // Saves, substitute music and patches are filed under their game, and that has to outlive a change of where the game is fetched from: a
-// character must not vanish from the Saves panel because the page started
-// downloading a different copy of Cythera. Both archive.org sources below are
+// character must not vanish from the Saves panel because of a download of a
+// different copy of Cythera. Both archive.org sources below are
 // Cythera and a character moves between its point releases either way (the
 // Cythera Guides board, on 1.0.2 and 1.0.4: "I could use my 1.0.2 character in
 // the 1.0.4 version and vica versa"), so they share one store -- and the id is
 // the one the bundle derived from its URL, because that is what is already in
 // the browser of anyone who has played.
 const ARCHIVE_STORE = 'archive.org_cors_cythera-installers_Cythera_20installers.sit';
-// The game is not in this repository. The page tries a game.sit served beside it
-// first (a local checkout with a symlink to the installed-folder archive), then
+// The game is not in this repository. The first try is a game.sit served beside
+// the page (a local checkout with a symlink to the installed-folder archive),
+// then
 // archive.org, through the /cors/ path that sends the CORS header.
 //
 // **The order of these two matters and it is not about size.** The 28 MB
 // four-in-one bundle has the 1.0.1, 1.0.2, 1.0.3 and 1.0.4 installers in it, and
-// the loader uses the first VISE payload it finds, which is 1.0.1 -- so the
+// the first VISE payload is the one in use, and that is 1.0.1 -- so the
 // page served Cythera 1.0.1 for as long as that was the only source, while
 // every measurement this project has taken is against 1.0.4. 1.0.1 is also a
 // version the Cythera Guides board names for the NPCs-following bug, and a
@@ -440,13 +442,13 @@ async function getGame() {
       // `game.sit` beside the page is a symlink for the Node runners and is
       // not deployed, so on the live site it is always missing. That is the
       // normal path to archive.org, not a fault, and the message makes that clear.
-      if (res.status === 404 && !/^https?:/.test(url)) say(`no ${url} beside the page; going to archive.org`);
+      if (res.status === 404 && !/^https?:/.test(url)) say(`no ${url} beside the page, going to archive.org`);
       else say(`${url}: ${res.status}`);
       continue;
     }
     gameBytes = bytes;
     gameId = store || url.replace(/^https?:\/\//, '').replace(/[^A-Za-z0-9._-]+/g, '_');
-    say(`game fetched from ${url}: ${gameBytes.length} bytes in ${(performance.now() - t0).toFixed(0)} ms`);
+    say(`game fetched from ${url}, ${gameBytes.length} bytes in ${(performance.now() - t0).toFixed(0)} ms`);
     return gameBytes;
   }
   throw new Error('no game source answered. Pick a .sit with the file control');
@@ -458,7 +460,7 @@ document.getElementById('file').addEventListener('change', async e => {
 });
 
 // The page is as tall as the phone shows, and this is the belt to the
-// stylesheet's braces. iOS reports `100vh` as the viewport with the browser's
+// stylesheet's braces. `100vh` on iOS is the viewport with the browser's
 // toolbars retracted, taller than what is on the screen while they are up:
 // that is what put the bottom of the game under Chrome's toolbar. `100dvh` in
 // the stylesheet is the fix; this uses the smaller of that and innerHeight,
@@ -545,7 +547,7 @@ const FRAMED_WIDTH = 672;
 function chooseScreen() {
   const q = new URLSearchParams(location.search);
   if (q.get('w') && q.get('h')) return [Math.max(640, +q.get('w')), Math.max(480, +q.get('h'))];
-  // Carmen: the game's own 640x480, so its picture fills the screen with no
+  // Carmen: the game's 640x480, so its picture fills the screen with no
   // border (it hides the Mac menu bar at that size).
   if (CARMEN) return [640, 480];
   const body = document.body.getBoundingClientRect(), bar = document.getElementById('bar').getBoundingClientRect();
@@ -566,7 +568,7 @@ function boot() { return bootPromise || (bootPromise = bootOnce().catch(e => { b
 function haltReason() {
   const len = wasm.cw_halt_reason_len();
   if (!len) return '';
-  const ptr = wasm.cw_halt_reason(); // the module copies the reason out, so the buffer is read after
+  const ptr = wasm.cw_halt_reason(); // a copy of the reason is made in this call, so the buffer is read after
   return ': ' + dec.decode(new Uint8Array(mem.buffer, ptr, len));
 }
 async function bootOnce() {
@@ -583,9 +585,10 @@ async function bootOnce() {
   const t0 = performance.now();
   const [sw, sh] = chooseScreen();
   // Cythera ships both slices in one application. The page launches the
-  // PowerPC one, which the fork draws through Cythera's window and control
-  // definitions, as the desktop runner does since 3 October 2026; ?ppc=0
-  // launches the 68K one, which the page ran until then. The choice is made
+  // PowerPC one, drawn in the fork through Cythera's window and control
+  // definitions, the same as in the desktop runner since 3 October 2026;
+  // ?ppc=0 launches the 68K one, the only one before then. The choice is
+  // made
   // inside cw_load, so the log line comes before it.
   if (POWERPC) { wasm.cw_prefer_powerpc(1); say('launching the PowerPC slice'); }
   qtBegin();
@@ -593,7 +596,7 @@ async function bootOnce() {
   if (rc !== 0) throw new Error(dec.decode(new Uint8Array(mem.buffer, wasm.cw_error_ptr(), wasm.cw_error_len())));
   noteHeap();
   const lazyCount = await importLazyFiles();
-  if (lazyCount) say(`${lazyCount} CD files on the disk, read when the game needs them`);
+  if (lazyCount) say(`${lazyCount} CD files on the disk, read on demand`);
   const restored = await restoreSaves(sw, sh);
   const tunes = await restoreMusic();
   const patched = await applyPatches();
@@ -609,7 +612,8 @@ async function bootOnce() {
 
 // --- saves: IndexedDB, one record per file of the game's disk that the
 // guest created or changed, keyed by game and path. Restored between load
-// and start so the game finds them where it left them; scanned every two
+// and start so they are in the same place for the game; scanned every
+// two
 // seconds while playing and on the way out of the page. Forks are stored as
 // bytes, not base64. The type codes classify the list: DelP is a character,
 // Temp the auto-save and custom data, pref the settings.
@@ -694,7 +698,7 @@ function importRecord(rec) {
 }
 async function restoreSaves(sw, sh) {
   let recs = [];
-  try { recs = await listSaves(); } catch (e) { say('saves: could not open the store: ' + e); return 0; }
+  try { recs = await listSaves(); } catch (e) { say('saves: could not open the store, ' + e); return 0; }
   let toImport = recs;
   try { toImport = withMapOnScreen(recs, sw, sh); }
   catch (e) { say('map: the stored preferences could not be read (' + e.message + '), so the map position is the game\'s'); }
@@ -833,8 +837,8 @@ const saveTimer = setInterval(syncSaves, 2000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) syncSaves(); });
 window.addEventListener('pagehide', syncSaves);
 
-// MacBinary II: one file with both forks and the Finder info in it, which is
-// what a character file needs to survive a trip through mail or Files.
+// MacBinary II: one file with both forks and the Finder info in it, enough
+// for a character file to survive a trip through mail or Files.
 // A slash in a Mac file name is U+F02F in the module's paths, where "/" is
 // between folders (VFS_HFS_LITERAL_SLASH in the fork).
 const PATH_SLASH = String.fromCharCode(0xF02F);
@@ -842,7 +846,8 @@ function crc16(bytes) { let c = 0; for (const b of bytes) { c ^= b << 8; for (le
 // Not `fourcc`: grimoire's mac-bytes.js, loaded before this script, defines a
 // fourcc(bytes, offset) that its StuffIt, BinHex and MacBinary readers call,
 // and a function declared here under the same name replaced it for all of
-// them -- with that in place the Patches panel did not recognise a .sit.
+// them -- with that in place a .sit was not recognized in the Patches
+// panel.
 function typeCode(n) { return String.fromCharCode(n >>> 24 & 255, n >>> 16 & 255, n >>> 8 & 255, n & 255); }
 function macName(path) { return path.split('/').pop().split(PATH_SLASH).join('/'); }
 function toMacBinary(rec) {
@@ -917,9 +922,10 @@ async function renderSaves() {
 }
 // --- cheats. The last four bytes typed in Cythera's map window are stored; when they
 // read ©gra and bit 0 of byte 3 of the four-byte 'Pref' 130 "UI Prefs"
-// record is set, cheat mode toggles. Nothing in the game sets that bit, so
-// the page sets it in the stored preference file (a resource fork) and
-// reloads; the game reads preferences at launch. The keys are option plus a
+// record is set, cheat mode toggles. That bit is set nowhere in the game,
+// so
+// it is set in the stored preference file (a resource fork) and the page
+// reloads, since preferences are read at launch. The keys are option plus a
 // letter, matched on the Mac Roman character the option key produces on a
 // US layout, so each is sent as that character with the option key held.
 function resourceForkFind(u8, type, id) {
@@ -950,13 +956,13 @@ async function prefsRecord() {
 }
 // --- music: a tune library, without a directory to keep it in
 //
-// The fork plays a substitute for a tune when one is installed for that
-// tune's checksum, which on the desktop is a directory named by
+// In the fork a tune is replaced by the substitute installed for its
+// checksum, which on the desktop is in a directory named by
 // SYSTEMLESS_TUNE_LIBRARY holding 1A2B3C4D.mid and 1A2B3C4D.wav. A browser
 // has no directory, so the page unpacks a zip and hands the module each file
 // by checksum, and stores them for the next visit.
 // The game's eleven tunes, in the order they sit in its data file
-// (resources 0x9000..0x900A), with the checksum each one's stream hashes to.
+// (resources 0x9000..0x900A), with the checksum of each one's stream.
 // The fork keys substitutes by that checksum and has nothing specific to Cythera;
 // this table is the Cythera-specific half, and it lives here for that reason.
 // Recomputed with the tune-library script in the disassembly toolkit if a
@@ -997,14 +1003,15 @@ function clearMusicStore() {
   return listMusic().then(recs => idbMusic('readwrite', st => { for (const r of recs) st.delete(r.key); }));
 }
 
-// A zip reader, and the one the page has: the Music panel's folder of tunes,
-// and a save or a patch sent to a phone, which comes as a zip because the
-// Files app's Compress makes one and iOS has no way to unpack it first.
+// The page's only zip reader, for the Music panel's folder of tunes,
+// and for a save or a patch on a phone, there in a zip because of the
+// Files app's Compress, with no way to unpack it first on iOS.
 // Find the end-of-central-directory record, walk the central directory, and
 // take each entry stored or deflated. DecompressionStream does the
 // inflating, so there is no library to load. Zip64 and encrypted entries are
 // not handled; an entry that cannot be read is named in `skipped`, never
-// filled in by assumption, and one that inflates to the wrong bytes fails its CRC.
+// filled in by assumption, and with the wrong bytes after inflation there is a CRC
+// failure.
 //
 // A zip has nowhere to put a resource fork or a Finder type, so a Mac writes
 // them as an AppleDouble file beside the real one: `._name` in the same
@@ -1105,7 +1112,7 @@ async function readZip(buf, want = () => true) {
 async function unzip(buf) {
   const z = await readZip(buf, path => MUSIC_ANY.test(path));
   if (!z) return null;
-  if (z.skipped.length) say(`music: ${z.skipped.length} entr${z.skipped.length === 1 ? 'y' : 'ies'} in the zip could not be unpacked: ${z.skipped.join(', ')}`);
+  if (z.skipped.length) say(`music: ${z.skipped.length} entr${z.skipped.length === 1 ? 'y' : 'ies'} in the zip could not be unpacked, ${z.skipped.join(', ')}`);
   return z.files.map(f => ({ name: f.path, bytes: f.data }));
 }
 
@@ -1148,8 +1155,8 @@ async function toPcmWav(bytes) {
   return wav;
 }
 
-// Hand one file to the module and keep it. The module reads the kind from the
-// bytes, so the name only has to say which tune it is for.
+// Hand one file to the module and keep it. The kind is read from the bytes,
+// so only the tune has to be in the name.
 async function installMusicFile(checksum, label, bytes, store) {
   let payload = bytes;
   if (!(bytes[0] === 0x4D && bytes[1] === 0x54) && !(bytes[0] === 0x52 && bytes[1] === 0x49)) {
@@ -1186,7 +1193,7 @@ async function installMusicFiles(files) {
     sum: GAME_TUNES[i].sum, label: f.name.split('/').pop(), bytes: f.bytes, by: GAME_TUNES[i].name,
   }));
   if (rest.length > GAME_TUNES.length) {
-    say(`music: ${rest.length} files for ${GAME_TUNES.length} tunes; took the first ${GAME_TUNES.length} in order`);
+    say(`music: ${rest.length} files for ${GAME_TUNES.length} tunes, using the first ${GAME_TUNES.length} in order`);
   }
   let midi = 0, rec = 0, bad = 0;
   for (const job of jobs) {
@@ -1235,14 +1242,15 @@ async function restoreMusic() {
 // --- the game's music on QuickTime's instruments
 //
 // What this is, and why it needs no change to the fork, is in qt-music.js. The
-// page's part is the order of things. The page requests the instruments as the
-// boot begins, from the two megabytes kept from an earlier visit or, the
-// first time, from archive.org, which is slow and is never waited for. The
+// page's part is the order of things. The instruments are requested at the
+// start of the boot, from the two megabytes kept from an earlier visit or, the
+// first time, from archive.org, which is slow, so nothing waits on it. The
 // tunes are read out of Cythera Data once the patches are merged, so a patch
 // that replaces a tune is what the worker renders, and each is rendered in a
 // worker and installed as the recording for its checksum, the theme first. A
 // boot with the instruments already here waits a few seconds for the theme,
-// since the title screen starts it at once and a tune that has started plays
+// since it starts immediately on the title screen and a tune that has
+// started plays
 // on the same instruments until it next starts; nothing else waits.
 //
 // A file the visitor gave for a tune always comes before a render: the render
@@ -1278,7 +1286,7 @@ function qtCache(mode, fn) {
     };
   });
 }
-// The module copies what it is given, so the staging buffer is freed here.
+// There is a copy in the module, so the staging buffer is freed here.
 function installTuneBytes(checksum, bytes) {
   const p = allocBytes(bytes);
   const kind = wasm.cw_tune_install(checksum, p, bytes.length);
@@ -1321,7 +1329,7 @@ function qtBegin(file) {
       keep = true;
     }
     const got = await qtAsk(w, { op: 'instruments', bytes });
-    if (keep) qtCache('readwrite', s => s.put(got.fork, QT_KEY)).catch(e => say('music: could not keep the instruments: ' + e));
+    if (keep) qtCache('readwrite', s => s.put(got.fork, QT_KEY)).catch(e => say('music: could not keep the instruments, ' + e));
     return w;
   })();
   // Reported where it is awaited; this silences it for a boot that never reaches that point.
@@ -1347,7 +1355,7 @@ const tuneName = sum => (GAME_TUNES.find(t => (t.sum >>> 0) === (sum >>> 0)) || 
 async function qtRenderGameTunes(waitMs, given) {
   if (!qt.ready) return;
   if (!qt.tunes.length) {
-    try { qt.tunes = readGameTunes(); } catch (e) { say('music: could not read the tunes: ' + e.message); }
+    try { qt.tunes = readGameTunes(); } catch (e) { say('music: could not read the tunes, ' + e.message); }
   }
   if (!qt.tunes.length) return;
   const ready = qt.ready;
@@ -1370,7 +1378,7 @@ async function qtRenderGameTunes(waitMs, given) {
       qtNote(`rendering ${done + 1} of ${qt.tunes.length}…`);
       let r;
       try { r = await qtAsk(w, { op: 'tune', sum: t.sum, data: t.data }); }
-      catch (e) { say(`music: the page could not render ${tuneName(t.sum)}: ${e.message}`); first(); continue; }
+      catch (e) { say(`music: ${tuneName(t.sum)} could not be rendered, ${e.message}`); first(); continue; }
       if (qt.worker !== w) { first(); return; }
       if (!qt.user.has(t.sum) && installTuneBytes(t.sum, r.wav) === 2) qt.installed.add(t.sum);
       if (r.missing.length) say(`music: ${tuneName(t.sum)} has no instrument for part ${r.missing.join(', ')}`);
@@ -1395,8 +1403,8 @@ async function qtRestart(file) {
 }
 
 // --- patches. A Magpie patch is a Delver Archive holding the resources to
-// replace, and Cythera has no folder to drop one in: nothing in the game reads
-// one. The merge happens here instead, between cw_load and cw_start, so the
+// replace, and Cythera has no folder to drop one in: one there would never be
+// read. The merge happens here instead, between cw_load and cw_start, so the
 // game boots from a patched archive and the packaged copy is never touched.
 // mergeDelverPatch is grimoire's; see delv/README.md.
 //
@@ -1441,12 +1449,12 @@ function unwrapPatch(fileName, u8) {
       // 15 and 16 September 2026, and the one published patch is a method-13
       // fork. Before that this branch rejected the download with a message to
       // extract it first, which on a phone is not something that can be done at all.
-      // A .sit has several files in it, so the page uses the first entry whose
-      // data fork reads as a Delver Archive, and one that will not come out is stepped
+      // A .sit has several files in it, so the patch is the first entry with a Delver
+      // Archive as its data fork, and one that will not come out is stepped
       // over rather than thrown on -- a file beside it may still be the patch.
       let arc;
       try { arc = parseStuffItArchive(bytes); }
-      catch (e) { throw new Error(name + ' looks like a StuffIt archive, and the page could not read it: ' + e.message); }
+      catch (e) { throw new Error(name + ' looks like a StuffIt archive, but it could not be read, ' + e.message); }
       let found = null; const passed = [], refused = [];
       for (const e of arc.entries) {
         if (e.isFolder || !e.dataLen) continue;
@@ -1473,8 +1481,9 @@ function unwrapPatch(fileName, u8) {
   return { name, bytes };
 }
 
-// A patch sent to a phone comes zipped, as a save does, and a zip can hold
-// the ReadMe beside it. Each file in it is unwrapped in turn and the first
+// On a phone a patch is in a zip, the same as a save, and the ReadMe can
+// be in there beside it. Each file in it is unwrapped in turn and the
+// first
 // that comes out a Delver Archive is the patch.
 async function unwrapPatchFile(fileName, u8) {
   if (!isZip(u8)) return unwrapPatch(fileName, u8);
@@ -1512,18 +1521,18 @@ async function applyPatches() {
           (m.added.length ? `, ${m.added.length} added` : '') +
           (m.disagreed.length ? `, ${m.disagreed.length} not applied` : ''));
     } catch (e) {
-      say(`patch ${r.name} was not applied: ${e.message}`);
+      say(`patch ${r.name} was not applied, ${e.message}`);
     }
   }
   if (!applied) return 0;
-  // cw_import records the fingerprint as already stored, so the save scan does
-  // not offer the 5.6 MB archive to IndexedDB as if the guest had written it.
+  // cw_import records the fingerprint as already stored, so the 5.6 MB archive
+  // is not sent to IndexedDB by the save scan as if it were from the guest.
   importRecord({ path, type: base.type, creator: base.creator, flags: base.flags,
                  created: base.created, modified: base.modified, data: bytes, rsrc: base.rsrc });
   return applied;
 }
 
-// What a patch does to the archive, in the list and the confirmation. A patch
+// A patch's effect on the archive, in the list and the confirmation. A patch
 // stored before `added` existed has none.
 const patchChanges = (replaced, added) =>
   `${replaced} resource(s) replaced` + (added ? `, ${added} added` : '');
@@ -1683,9 +1692,9 @@ document.getElementById('cheatenable').onclick = async () => {
   leaving = true;
   rec.rsrc = rec.rsrc.slice(); rec.rsrc[ui.offset + 3] |= 1; rec.savedAt = Date.now();
   await putSave(rec);
-  say('cheats: cheat bit set in the stored preferences, reloading so the game reads it at launch');
-  // The running game would write its copy back over ours within two
-  // seconds, so leave before the next scan.
+  say('cheats: cheat bit set in the stored preferences, reloading because it is read at launch');
+  // Within two seconds ours would be overwritten by the running game's
+  // copy, so leave before the next scan.
   clearInterval(saveTimer); syncing = true;
   location.reload();
 };
@@ -1713,7 +1722,7 @@ const CHEAT_KEYS = [
   ['Jump', 'option-j: type Level, X and Y in hex at the prompt to teleport', 0x26, 0xC6, false],
   ['Take teleporter', 'option-shift-j: type a teleporter number at the prompt, in decimal', 0x26, 0xEF, true],
   ['Create object', 'option-s: type prop number (hex), Data1 (decimal) and Data2 (hex), and the thing appears in the inventory', 0x01, 0xA7, false],
-  ['What prop', 'option-p: type a prop index, and the game prints that record', 0x23, 0xB9, false],
+  ['What prop', 'option-p, then type a prop index to print that record', 0x23, 0xB9, false],
   ['Position', 'option-shift-/: prints the player\'s x, y', 0x2C, 0xC0, true],
   ['Clock', 'option-shift-t: prints the time and day', 0x11, 0xFF, true],
   ['Pass 15 minutes', 'option-t', 0x11, 0xA0, false],
@@ -1770,7 +1779,7 @@ document.getElementById('saves').onclick = () => { if (openPanel(panel)) renderS
 document.getElementById('savesclose').onclick = () => panel.hidden = true;
 document.getElementById('showall').onchange = renderSaves;
 document.getElementById('importbtn').onclick = () => document.getElementById('importfile').click();
-// A character comes in as the .bin the Export button makes, or as a zip: a
+// A character file is the .bin from the Export button, or a zip: a
 // save sent to a phone is always one, and so is the community's Rocky the
 // Flying Chicken, two characters in a folder. Out of a zip every one of the
 // game's files is imported, whether it came with its AppleDouble or as a
@@ -1807,7 +1816,7 @@ async function savesFromFile(f) {
     let rec = null;
     if (e.type) rec = e;
     else { try { rec = fromMacBinary(e.data); } catch (err) {} }
-    if (!rec) left.push(`"${e.path}" (no Mac file type: it lost its resource fork on the way)`);
+    if (!rec) left.push(`"${e.path}" (no Mac file type, its resource fork was lost on the way)`);
     else if (notAnImport(rec) || damagedCharacter(rec)) left.push(`"${e.path}" (${notAnImport(rec) || damagedCharacter(rec)})`);
     else recs.push(rec);
   }
@@ -1834,7 +1843,7 @@ document.getElementById('importfile').addEventListener('change', async e => {
       if (booted) importRecord(rec);
       say(`imported ${mb.name} (${typeCode(mb.type)}/${typeCode(mb.creator)}, ${mb.data.length}+${mb.rsrc.length} bytes)`);
     }
-    if (left.length) say(`import: left out of ${f.name}: ${left.join(', ')}`);
+    if (left.length) say(`import: left out of ${f.name}, ${left.join(', ')}`);
     await renderSaves();
     if (kept.length) say('import: kept the stored ' + kept.join(', '));
     if (recs.length > 1 || left.length || kept.length) note.textContent = `imported ${recs.length - kept.length} from ${f.name}` + (left.length ? `, left out ${left.length}` : '') + (kept.length ? `, kept the stored ${kept.join(', ')}` : '');
@@ -1842,7 +1851,7 @@ document.getElementById('importfile').addEventListener('change', async e => {
 });
 // --- undither -----------------------------------------------------------------
 /* grimoire's undither filter (js/delv-graphics.js, `UD`) on the live screen,
-   for the art Ambrosia dithered down to 256 colours. Off unless the Undither
+   for the art Ambrosia dithered down to 256 colors. Off unless the Undither
    button is on; the choice is remembered in this browser.
 
    grimoire's implementation is written for one still picture and costs
@@ -1856,23 +1865,23 @@ document.getElementById('importfile').addEventListener('change', async e => {
      3  detail  re-sharpen what the blend softened
      4  super   grimoire's 2x structure-guided upscale, averaged straight back
                 down to one pixel, which is where most of its smoothing on a
-                portrait comes from: the four sub-samples fall between palette
-                colours, so a two-tone dithered ramp becomes a gradient
+                portrait is from: the four sub-samples fall between palette
+                colors, so a two-tone dithered ramp becomes a gradient
 
    The mobile shell stopped after the third, and on a portrait that left most
-   of the dither in place. Stray-colour repair is still left out: it mends
-   quantisation accidents in a picture, and on the live screen it scatters
+   of the dither in place. Stray-color repair is still left out: it mends
+   quantization accidents in a picture, and on the live screen it scatters
    specks over the conversation window's patterned background.
 
-   One thing is added. grimoire leaves the colours the game animates (palette
+   One thing is added. grimoire leaves the game's animated colors (palette
    indices 0xE0 to 0xFB, `isAnimatedIndex`) untouched; the mobile shell only
-   had RGB and so had no way to find those pixels. This page reads each pixel's index from the module
-   (`cw_render_indices`) and gives those pixels no blend, as grimoire does.
+   had RGB and so had no way to find those pixels. Here each pixel's index is read from the module
+   (`cw_render_indices`) and those pixels are not blended, the same as in grimoire.
 
    The filter draws into a separate WebGL canvas that is never shown; the
    result is copied onto the page's 2D canvas, so the canvas the page lays out
    and reads input from is the same one either way. Without WebGL a line in the
-   log reports it and the screen is shown as the game draws it: a display
+   log reports it and the screen is shown unfiltered: a display
    filter must not be able to stop the game. */
 const UNDITHER = { sens: 0.67, strength: 0.67, detail: 0.5, edge: 64, light: true };
 let unditherGL = null, unditherOn = false;
@@ -1891,9 +1900,10 @@ function makeUndither() {
     say('undither: the graphics context was lost, so a new one is being made');
     if (unditherOn) setTimeout(() => { if (unditherOn && !unditherGL) setUndither(true); }, 500);
   });
-  const VS = `attribute vec2 a_position; varying vec2 v_texCoord;
+  const VS = `attribute vec2 a_position;
+    varying vec2 v_texCoord;
     void main() { v_texCoord = a_position * 0.5 + 0.5; gl_Position = vec4(a_position, 0.0, 1.0); }`;
-  // An out-of-range neighbour is left out of the count, as grimoire does,
+  // An out-of-range neighbor is left out of the count, the same as in grimoire,
   // rather than repeated by CLAMP_TO_EDGE.
   const INSIDE = `bool inside(vec2 uv) { return uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0; }`;
   const FS_MEAN = `precision highp float;
@@ -1908,9 +1918,9 @@ function makeUndither() {
       }
       gl_FragColor = vec4(sum / cnt, 1.0);
     }`;
-  /* A dither alternates against its neighbours along a line through it; the
+  /* A dither alternates against its neighbors along a line through it; the
      pixels along a drawn edge match theirs. The residual is a pixel minus the mean of its
-     neighbourhood, and the detector compares residuals along both
+     neighborhood, and the detector compares residuals along both
      axes, three pixels each way (grimoire's LINE_REACH). */
   /* Blending in light rather than in stored values. A fine dither of light
      and dark pixels looks as bright as the average of their LIGHT, and the
@@ -1921,8 +1931,8 @@ function makeUndither() {
      works on stored values, where grimoire's thresholds were tuned, and its
      output is where to blend and how much; the blends and averages are done in light
      (the sRGB transfer curve, IEC 61966-2-1), and the last pass encodes the
-     result back. u_light 0 is grimoire's arithmetic, which the probe checks
-     against grimoire itself. */
+     result back. u_light 0 is grimoire's arithmetic, compared in the probe
+     with grimoire itself. */
   const LIGHT = `
     float lin1(float v) { return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4); }
     vec3 toLight(vec3 c) { return vec3(lin1(c.r), lin1(c.g), lin1(c.b)); }
@@ -1961,7 +1971,7 @@ function makeUndither() {
         float coh = best < -1.0 ? 1.0 : best;
         d = clamp((u_sens - coh) * 8.0, 0.0, 1.0) * smoothstep(1.5, 5.0, m);
       }
-      // A pixel whose whole neighbourhood is the same colour as it has nothing to undither.
+      // There is nothing to undither in a pixel of the same color as its whole neighborhood.
       bool uniformArea = true;
       for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
         if (dx == 0 && dy == 0) continue;
@@ -1969,13 +1979,13 @@ function makeUndither() {
         if (inside(uv) && srcAt(uv) != c) uniformArea = false;
       }
       if (uniformArea) d = 0.0;
-      // The colours the game animates are left alone.
+      // The game's animated colors are left alone.
       if (u_useIdx > 0.5) {
         float idx = floor(texture2D(u_idx, v_texCoord).r * 255.0 + 0.5);
         if (idx >= 224.0 && idx < 252.0) d = 0.0;
       }
       // The checkerboard notch: half the pixel, half its four orthogonal
-      // neighbours, averaged in light when u_light is on.
+      // neighbors, averaged in light when u_light is on.
       vec3 cv = u_light > 0.5 ? toLight(c / 255.0) : c / 255.0;
       vec3 n4 = vec3(0.0); float n4cnt = 0.0;
       for (int e = 0; e < 4; e++) {
@@ -2007,7 +2017,7 @@ function makeUndither() {
     }`;
   /* grimoire's guidedUpscale at 2x and the supersample that follows it, done
      per output pixel: each of its four sub-samples, a quarter pixel off
-     centre each way, is a 3x3 average weighted by distance and by colour
+     center each way, is a 3x3 average weighted by distance and by color
      difference (the edge threshold), never across the lock's boundary; the
      four are averaged, and the result is pulled back toward the pixel before
      this pass by 1 - d * strength, which is grimoire's restore -- a pixel the
@@ -2031,7 +2041,7 @@ function makeUndither() {
       vec3 cs = u_light > 0.5 ? toStored(cv) : cv;          // stored, for the edge weights
       float baseLock = lockedAt(uv);
       float invSr = 1.0 / (2.0 * u_edge * u_edge);
-      // Each neighbour once, into all four sub-samples.
+      // Each neighbor once, into all four sub-samples.
       vec3 acc0 = vec3(0.0), acc1 = vec3(0.0), acc2 = vec3(0.0), acc3 = vec3(0.0);
       float ws0 = 0.0, ws1 = 0.0, ws2 = 0.0, ws3 = 0.0;
       for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
@@ -2168,7 +2178,7 @@ const unditherBtn = document.getElementById('undither');
 function setUndither(on) {
   if (on && !unditherGL) {
     unditherGL = makeUndither();
-    if (!unditherGL) { say('undither: WebGL is not available here, so the screen is shown as the game draws it'); on = false; }
+    if (!unditherGL) { say('undither: WebGL is not available here, so the screen is shown unfiltered'); on = false; }
   }
   unditherOn = on;
   unditherBtn.setAttribute('aria-pressed', String(on));
@@ -2224,8 +2234,8 @@ document.getElementById('bench').onclick = () => boot().then(() => { mode = 'ben
 
 // --- play: wall-clock pacing, like the desktop runner
 const VBL_HZ = 60.15, RATE = 22050, MAX_STEPS = 2_000_000;
-// One call into the module runs to completion before the page can look at
-// the clock again, so the slice — not the frame budget — sets the longest
+// A call into the module is never interrupted, and the clock can only be
+// read after it, so the slice — not the frame budget — sets the longest
 // the page can be unresponsive. At the ~20 M instructions/s a phone
 // manages, 2M instructions is 100 ms; 150k is under 10 ms. This mattered
 // only once the guest had real work to do in a frame: before the runner
@@ -2336,8 +2346,8 @@ class GuestAudio extends AudioWorkletProcessor {
 }
 registerProcessor('guest-audio', GuestAudio);
 `;
-// How much sound is kept ahead of the speaker. Each frame, the loop runs the
-// guest long enough to bring the ring back up to this, so the audio device's clock
+// How much sound is kept ahead of the speaker. Each frame, the guest is run long
+// enough to bring the ring back up to this, so the audio device's clock
 // sets the pace rather than the wall clock, which is what the game's
 // sound channels expect.
 const AUDIO_TARGET = Math.round(RATE * 0.18), AUDIO_CAPACITY = Math.round(RATE * 0.5);
@@ -2347,23 +2357,24 @@ let audioConsumedAt = 0, audioStarvedSeen = 0, audioLoudGaps = 0;
 // every eight callbacks, and that message waits behind whatever the main
 // thread is doing -- which, in the middle of the emulator, is tens of
 // milliseconds. Taking the message at face value made the ring look fuller
-// than it was exactly when the page was busiest, so the frame loop produced
-// less sound exactly when it should have produced more. The last position is
+// than it was exactly when the page was busiest, so there was less sound
+// from the frame loop exactly when there should have been more. The last
+// position is
 // carried forward at the rate the node reads instead, which needs no message
 // to be on time. While the ring is empty the node reads nothing, so this
-// over-counts what has gone, which errs towards making more sound.
+// over-counts what has gone, an error on the side of more sound.
 function ringAhead() {
   if (!audioNode) return 0;
   const since = Math.max(0, audioCtx.currentTime - audioConsumedAt);
   return audioQueued - (audioConsumed + since * RATE);
 }
-// A quarter second of 8 kHz silence. iOS routes a page that uses only Web
-// Audio through an audio session the Ring/Silent switch mutes, and nothing
+// A quarter second of 8 kHz silence. On iOS a page with only Web Audio is
+// in an audio session muted by the Ring/Silent switch, and nothing
 // in the Web Audio API can change that -- which is how this page could push
 // 666,792 non-silent samples into a running context and be inaudible. A
 // playing HTMLMediaElement moves the page to a playback session that
 // ignores the switch, so this clip is started in the same user gesture and
-// left looping for as long as the game runs.
+// left looping for as long as the game is on.
 const SILENT_WAV = 'data:audio/wav;base64,UklGRvQHAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YdAHAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
 // iOS starts audio only inside the user's tap, so the context is made and
 // unlocked synchronously in the click handler, before anything is awaited,
@@ -2404,7 +2415,7 @@ function unlockAudio() {
       const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
       btn.textContent = 'select and copy';
       setTimeout(() => { btn.textContent = 'Copy log'; }, 3000);
-    } catch (e) { say('could not copy the log: ' + (e.message || e)); }
+    } catch (e) { say('could not copy the log, ' + (e.message || e)); }
   });
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && audioCtx) audioCtx.resume().catch(() => {}); });
@@ -2414,10 +2425,10 @@ function startWorklet() {
   if (new URLSearchParams(location.search).get('audio') === 'legacy') {
     audioMode = 'legacy'; say('audio: the old buffer-a-frame path, by ?audio=legacy'); return;
   }
-  if (!audioCtx.audioWorklet) { audioMode = 'legacy'; say('audio: no AudioWorklet here; the old buffer-a-frame path'); return; }
+  if (!audioCtx.audioWorklet) { audioMode = 'legacy'; say('audio: no AudioWorklet here, so the old buffer-a-frame path'); return; }
   let url;
   try { url = URL.createObjectURL(new Blob([AUDIO_WORKLET_SOURCE], { type: 'text/javascript' })); }
-  catch (e) { audioMode = 'legacy'; say('audio: ' + e.message + '; the old buffer-a-frame path'); return; }
+  catch (e) { audioMode = 'legacy'; say('audio: ' + e.message + ', so the old buffer-a-frame path'); return; }
   audioCtx.audioWorklet.addModule(url).then(() => {
     const node = new AudioWorkletNode(audioCtx, 'guest-audio', {
       numberOfInputs: 0, outputChannelCount: [1],
@@ -2430,7 +2441,7 @@ function startWorklet() {
     audioNode = node; audioMode = 'worklet';
     say(`audio: one node at ${audioCtx.sampleRate} Hz, ${(AUDIO_TARGET / RATE * 1000).toFixed(0)} ms kept ahead`);
   }).catch(e => {
-    audioMode = 'legacy'; say('audio: the worklet would not load (' + (e.message || e) + '); the old buffer-a-frame path');
+    audioMode = 'legacy'; say('audio: the worklet would not load (' + (e.message || e) + '), so the old buffer-a-frame path');
   }).finally(() => URL.revokeObjectURL(url));
 }
 // Everything in the ring is dropped: the guest is about to jump forward and
@@ -2464,7 +2475,7 @@ function audioReport() {
   // The runner hands the page samples only while a sound channel is open;
   // silence between sounds is not mixed. Zero pushed after seconds of play
   // means the game itself is playing nothing.
-  if (audioPushed === 0) say('audio: the game has produced no sound yet. If this persists, open Menu › File › Preferences and check the Music slider and its Mute box');
+  if (audioPushed === 0) say('audio: no sound from the game so far. If this persists, open Menu › File › Preferences and check the Music slider and its Mute box');
 }
 canvas.addEventListener('pointerdown', unlockAudio);
 let audioPushed = 0, audioLoud = 0;
@@ -2514,9 +2525,10 @@ function fastForward() {
     step();
   });
 }
-// Once the game is running the Play button has nothing left to start, so it
-// goes. Play is not merely decoration before that point -- it makes the
-// AudioContext inside the tap, which is the only moment iOS allows one. After
+// Once the game is running there is nothing left to start, so the Play
+// button is hidden. Play is not merely decoration before that point -- it
+// makes the
+// AudioContext inside the tap, the only moment for one on iOS. After
 // it the button was Restart, a reload in two taps, and it read as Stop,
 // because the reload lands back on Play; it was renamed Refresh and then, on
 // 19 September 2026, taken out at the maintainer's word. Everything that
@@ -2549,10 +2561,11 @@ function play() {
   let startTick = wasm.cw_tick(), t0 = performance.now();
   let audioRemainder = 0, lastT = t0, insWindow = 0, winT = t0, reports = 0, catchingUp = 0;
   let blackSince = 0, blackAt = 0;
-  // The maintainer's long freeze on opening a file did not show up in either
-  // of the two branches that log -- his log has one 0.7 s black screen at boot
-  // and one catch-up of a single frame, and nothing else -- so the page has to
-  // say when a frame itself took far longer than a frame. The parts are
+  // There was no sign of the maintainer's long freeze at the opening of a file
+  // in either of the two logging branches -- his log has one 0.7 s black
+  // screen at boot
+  // and one catch-up of a single frame, and nothing else -- so there has to be
+  // a line for a frame of far longer than a frame. The parts are
   // separated because they fail differently: a slice of the guest that will
   // not be interrupted, and drawing.
   function noteSlowFrame(now, where, guestMs, drawMs, steps) {
@@ -2571,11 +2584,12 @@ function play() {
         `${logCalls - frameLogs0} lines logged by the module`);
   }
   let frameTick0 = 0, frameHeap0 = 0, frameLogs0 = 0;
-  // How many instructions to hand the guest in one uninterruptible go while
-  // the page is off the wall clock. The loop that calls it checks the clock
-  // between calls, which bounds nothing when one call alone runs for seconds: the
-  // maintainer's phone spent 37,957 ms on seven of them. So a call that runs
-  // long shrinks the next one, and quick calls let it grow back. If the cost
+  // How many instructions the guest runs in one uninterruptible go while the page
+  // is off the wall clock. The clock is checked between calls, no bound at all
+  // when one call alone lasts for seconds: the
+  // maintainer's phone spent 37,957 ms on seven of them. So after a long
+  // call the next one is shorter, and after quick calls it is longer again.
+  // If the cost
   // turns out to be proportional to the instructions, this alone is enough
   // for the page to respond; if one operation inside the slice is what costs, the
   // shrinking will stop helping and say so by not helping.
@@ -2629,13 +2643,13 @@ function play() {
     // every one of the guest's idle fast-forwards, and the game then
     // keeps time sixteen times too fast, which is a day of hunger every
     // hour and a half.
-    // Loading a save is about 60M instructions during which the game draws
-    // nothing at all, and pacing the guest to the wall clock through that is
-    // pure waiting: there is no frame to be in time for and no sound to be
-    // in step with. So while the screen is black the page stops pacing and
+    // Loading a save is about 60M instructions with nothing drawn at all,
+    // and pacing the guest to the wall clock through that is
+    // pure waiting: there is no frame or sound to keep in time with, so it
+    // helps nobody. So while the screen is black the page stops pacing and
     // runs the guest flat out. A drawn screen is the signal to stop, which
     // is why this waits on the picture rather than on the picture holding
-    // still -- a still picture is also what an idle game has, and pacing an
+    // still -- a still picture is also that of an idle game, and pacing an
     // idle game is the whole point.
     //
     // Bounded all the same, because running unpaced advances the guest clock
@@ -2653,7 +2667,7 @@ function play() {
       const d0 = performance.now(); present(); const dMs = performance.now() - d0;
       noteSlowFrame(now, 'a black screen', gMs, dMs, s);
       if (screenLit > 0.02) {
-        say(`play: the screen was black for ${((performance.now() - blackAt) / 1000).toFixed(1)} s; ran unpaced until the game drew again`);
+        say(`play: the screen was black for ${((performance.now() - blackAt) / 1000).toFixed(1)} s, unpaced until the next drawing`);
         blackSince = 0; blackAt = 0;
       }
       if (now - winT > 1000) { statEl.textContent = `${W}x${H}, ${(insWindow / ((now - winT) / 1000) / 1e6).toFixed(1)} M/s, drawing nothing`; insWindow = 0; winT = now; }
@@ -2751,8 +2765,8 @@ function guestPoint(e) {
   return [clamp(Math.round((e.clientY - top) / scale), 0, H - 1), clamp(Math.round((e.clientX - left) / scale), 0, W - 1)];
 }
 // Cythera tests StillDown, and a finger's tap can be shorter than the guest's
-// first poll after the mouse-down. The release waits until the button has
-// been down for MIN_HOLD_MS, so a tap is a click and a hold is a hold; a drag
+// first poll after the mouse-down. The release waits for MIN_HOLD_MS after
+// the press, so a tap is a click and a hold is a hold; a drag
 // is unaffected because its release comes later anyway.
 const MIN_HOLD_MS = 160;
 let downAt = 0, pendingUp = null;
@@ -2776,7 +2790,7 @@ function mouseUpAt(v, h) {
 }
 /* Two fingers zoom and pan the screen; one finger is the game's mouse, as it
    always was. The zoom is a transform on the canvas, clamped so the picture
-   never pulls away from the stage's edges, and guestPoint needs no change:
+   never pulls away from the stage's edges, and guestPoint is unchanged:
    the transform is already in getBoundingClientRect's result, so a finger still lands
    on the guest pixel under it. It goes back to fitting the stage when pinched
    out, and whenever the stage changes size.
@@ -2784,7 +2798,7 @@ function mouseUpAt(v, h) {
    A finger used to press the guest's button the moment it landed, and the
    first finger of a pinch would then be a click wherever it touched -- a walk,
    a pick-up. So a finger waits PINCH_WAIT_MS for a second one before it
-   presses, and presses at once if it moves or lifts first: a tap is still a
+   presses, and presses immediately if it moves or lifts first: a tap is still a
    click and a hold still a hold. A second finger that comes down after the press
    has to let the button go where it was, which the game reads as a click; the
    wait makes that the rare case. A mouse or a pen still presses immediately.
@@ -2917,7 +2931,7 @@ window.addEventListener('blur', releaseAll);
 
 // The command letters arm a mode the next direction directs (the manual,
 // p.6: G+arrow gets, L+arrow looks, A attacks, T talks, U uses; M cancels).
-// The mode clears itself after the command runs, so this only echoes what
+// The mode is cleared after the command, so this only echoes what
 // was pressed; the game's MOVE/TAKE/... tab is the readout.
 const ARMS = { KeyG: 'Get: choose a direction', KeyT: 'Talk: choose a direction', KeyL: 'Look: choose a direction', KeyU: 'Use: choose a direction', KeyA: 'Attack: choose a direction', KeyM: 'Move' };
 const armedEl = document.getElementById('armed');
@@ -2944,9 +2958,10 @@ for (const el of document.querySelectorAll('#hud .k[data-key]')) {
 // off it in landscape, which the phone can do by being turned. So a position
 // that came out of storage or out of a drag is held inside the window, and
 // held again whenever the window changes. A pad still sitting where the
-// stylesheet put it is left alone, so that the stylesheet's rule still applies,
-// the safe-area inset among it. These are declarations rather than closures
-// because `fitToViewport` calls the first of them while the page is still
+// stylesheet put it is left alone, for the sake of the stylesheet's rule, the
+// safe-area inset among it. These are declarations rather than closures
+// because the first of them is called in `fitToViewport` while the page
+// is still
 // being parsed.
 function placePad(pad, x, y) {
   pad.style.left = Math.round(x) + 'px'; pad.style.top = Math.round(y) + 'px';
@@ -3052,8 +3067,9 @@ body.carmen #stage { position: fixed; inset: 0; }
 #carmenbar .k small { display: none; }
 </style>
 <script>
-// Where in Time is Carmen Sandiego? on a Board. The page starts the game by
-// itself and shows only the game, a Keyboard button (the drawn keyboard, for
+// Where in Time is Carmen Sandiego? on a Board. It is on without a press of
+// Play, and only the game is on the page, a Keyboard button (the drawn
+// keyboard, for
 // the agent's name) and, in the Board app, Quit. With ?autopilot=1 it also
 // signs in as "sam" and presses PLAY GAME, for unattended tests; it logs
 // speed, heap and lazy-file figures every 5 s either way.
@@ -3068,8 +3084,9 @@ body.carmen #stage { position: fixed; inset: 0; }
   if (toggle) { toggle.querySelector('small')?.remove(); toggle.firstChild.textContent = 'Keyboard'; bar.appendChild(toggle); }
   if (window.CarmenHost) {
     const quit = document.createElement('button'); quit.textContent = 'Quit';
-    // The game saves a case in progress only when it quits itself, so Quit
-    // gives it Command-Q and waits up to 5 s for it to stop. Its writes reach
+    // A case in progress is saved only at the game's Quit command, so here
+    // Command-Q is sent, with a wait of up to 5 s for the stop. Its writes
+    // reach
     // the page's store every 2 s; store the last of them before the app
     // closes.
     quit.onclick = async () => {
@@ -3081,7 +3098,7 @@ body.carmen #stage { position: fixed; inset: 0; }
           await new Promise(r => setTimeout(r, 150));
           wasm.cw_key_up(0x0C, 113); wasm.cw_key_up(0x37, 0);
           for (let i = 0; i < 50 && wasm.cw_running(); i++) await new Promise(r => setTimeout(r, 100));
-          log(wasm.cw_running() ? 'quit: the game did not stop; closing anyway' : 'quit: the game stopped');
+          log(wasm.cw_running() ? 'quit: still running after 5 s, closing anyway' : 'quit: stopped');
         }
         while (syncing) await new Promise(r => setTimeout(r, 50));
         await syncSaves();
@@ -3123,7 +3140,7 @@ body.carmen #stage { position: fixed; inset: 0; }
   let next = 0, lastTick = 0, lastT = 0, stepTick = -1, smooth = false;
   setInterval(() => {
     if (!booted) return;
-    // The game mixes its own sound at 11,025 Hz; repeating each sample up to
+    // The game's sound is mixed at 11,025 Hz; repeating each sample up to
     // the output rate is heard on the Board as hiss.
     if (!smooth && wasm.cw_set_interpolate_upsampling) { wasm.cw_set_interpolate_upsampling(1); smooth = true; log('sound: interpolated upsampling'); }
     const tick = wasm.cw_tick();

@@ -13,11 +13,12 @@
 #          utilities/app_patch.mjs, Cythera.data and Cythera.rsrc, booted in
 #          place of the archive's (default ~/e-z-g-cythera/patches/app-walk-path,
 #          made by `node utilities/app_patch.mjs ../cythera-reference/game/Cythera.hqx
-#          ../patches/app-walk-path --only walk-to,walk-path` in grimoire: a
-#          piece's command walks the hero to its target; APP= boots the
+#          ../patches/app-walk-path --only walk-to,walk-path` in grimoire:
+#          with a piece's command the hero walks to its target; APP= boots
+#          the
 #          program unpatched)
-#   QT     QuickTime 3's installer; the fork renders each tune on its
-#          instruments when the tune starts (default
+#   QT     QuickTime 3's installer; each tune is rendered on its
+#          instruments at its start (default
 #          ~/e-z-g-cythera/work/QUICKTIM.EXE; QT= leaves it out)
 #   TUNES  pre-rendered tunes, as board/pack.sh; an installed tune plays in
 #          place of the instruments (default tune-library-qt/ only when QT is
@@ -25,7 +26,7 @@
 #   AAR    the Board SDK's board.aar, unzipped (default the one in
 #          e-z-g-disassembly's reference/carmen-time/board/aar)
 #   SEED   a test build: NAME=FOLDER, a kit save folder put in the game's
-#          folder as character NAME the first time the app starts
+#          folder as character NAME at the first start of the app
 #   REMOTE a test build: the port for taps and keys sent from this
 #          computer (Remote.java)
 #   CPU    ppc (default), the PowerPC program on the fork's interpreter, or
@@ -136,7 +137,7 @@ if [ -n "$APP" ]; then
   mkdir -p "$work/assets/cursors"
   python3 "$here/cursors.py" "$APP/Cythera.rsrc" "$work/assets/cursors" $(sed -n 's/.*CURSORS = {\(.*\)};.*/\1/p' "$here/src/io/github/ratlizard/deerlizard/Rings.java" | tr ',' ' ')
 fi
-mkdir -p "$work/assets/prefs"   # Prefs.java: a preferences file the game wrote
+mkdir -p "$work/assets/prefs"   # Prefs.java: a preferences file from the game
 cp "$repo/../cythera-workbench/tools/drive-scripts/fixtures/System Folder/Preferences/Cythera Preferences/resource.fork" "$work/assets/prefs/"
 [ -z "$TUNES" ] || cp "$TUNES"/*.wav "$work/assets/tunes/"
 [ -z "$QT" ] || cp "$QT" "$work/assets/quicktime.exe"   # Emulator.boot

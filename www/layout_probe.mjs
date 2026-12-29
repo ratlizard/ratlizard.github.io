@@ -1,5 +1,6 @@
 // Does the page fit the phone? Boots the real page in headless Chrome at phone
-// sizes -- the module loaded, the game running, every panel opened -- and
+// sizes -- with the module and the game running and every panel opened --
+// and
 // checks that nothing is off the screen.
 //
 // This exists because the layout faults this page has had were all of one
@@ -46,7 +47,7 @@ for (const [what, path] of [['Google Chrome', CHROME], ['the built module', join
 // ---- the plumbing: a page served over http, and CDP over a WebSocket -------
 // The page is served rather than opened as a file because `instantiateStreaming`
 // needs a wasm content type, and Chrome is driven over the protocol rather than
-// by a driver library so that this file has no dependencies.
+// by a driver library so that there are no dependencies here.
 const PORT = 8749, CDP = 9349;
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'],
   { cwd: here, stdio: 'ignore' });
@@ -135,7 +136,7 @@ for (const [name, w, h] of SIZES) {
   // the part below the fold.
   if (view.docH !== h || view.docW > w)
     fail(`${name} the page is the window`, `document ${view.docW}x${view.docH} in a ${w}x${h} window`);
-  else ok(`${name} the page is exactly the window, and does not scroll`, `${w}x${h}`);
+  else ok(`${name} the page is exactly the window, without scrolling`, `${w}x${h}`);
 
   if (!view.touch) fail(`${name} the touch shell`, 'a coarse pointer did not turn it on');
 

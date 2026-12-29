@@ -25,7 +25,7 @@ const midi = new Uint8Array(readFileSync(midiPath));
 const checksumName = midiPath.split('/').pop();
 const checksum = parseInt(checksumName.slice(0, 8), 16);
 if (checksum !== 0xFB7C80EC) {
-  console.error(`${checksumName} is not the theme. This check listens to the title screen, where only the theme plays; give FB7C80EC.mid.`);
+  console.error(`${checksumName} is not the theme. The check is of the title screen, with only the theme playing. Give FB7C80EC.mid.`);
   process.exit(2);
 }
 
@@ -44,13 +44,13 @@ const order = '\n' + page.slice(tunesFrom, page.indexOf('];', tunesFrom) + 2) +
 const macBytes = readFileSync(new URL('./delv/mac-bytes.js', import.meta.url), 'utf8');
 const dec = new TextDecoder();
 let warnings = 0;
-const say = m => { warnings++; console.log('  page printed:', m); };
+const say = m => { warnings++; console.log('  from the page:', m); };
 const { unzip, MUSIC_NAME, naturalOrder, GAME_TUNES } = await import(
   'data:text/javascript;base64,' +
   Buffer.from(`export const __f = (dec, say) => { ${macBytes}\n${src}${order}; return { unzip, MUSIC_NAME, naturalOrder, GAME_TUNES }; };`).toString('base64')
 ).then(m => m.__f(dec, say));
 
-// A zip with the same file twice: stored, and deflated.
+// A zip with the same file twice, once stored and once deflated.
 async function buildZip(entries) {
   const enc = new TextEncoder(), locals = [], central = [];
   let offset = 0;

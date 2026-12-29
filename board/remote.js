@@ -1,7 +1,7 @@
 // Taps, keys and questions sent from a computer, for testing on a Board
 // without a person at it. Only a build packed with REMOTE set has this
 // (pack.sh). The page connects out to remote_server.mjs on that computer, and
-// each command sent over that connection is one of these:
+// there are these commands over that connection:
 //
 //   {op:"tap", x, y, ms}         a finger down at (x, y) for ms (default 80)
 //   {op:"drag", path:[[x,y]...], ms}  a finger along the path, ms per step
@@ -66,7 +66,7 @@ export function startRemote(url, report) {
     }
     ws.onopen = () => report("remote", `connected to ${url}`);
     ws.onclose = () => {
-      report("remote", `not connected to ${url}; retrying`);
+      report("remote", `not connected to ${url}, retrying`);
       setTimeout(connect, 3000);
     };
     ws.onmessage = async (m) => {

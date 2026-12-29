@@ -2,15 +2,15 @@
 //
 // The worker's half is run here as the worker runs it: the same files in the
 // same order in one global scope, then qtTuneWav. The tunes are read off the
-// module's disk the way the page reads them, their checksums are held to the
+// module's disk the same way as in the page, their checksums are held to the
 // page's table (the fork files a substitute under that number, so one wrong
 // bit is a render nothing ever plays), and the theme's render is installed
-// and listened for: the module has to call it a recording, and twenty seconds
+// and listened for: it must be a recording to the module, and twenty seconds
 // of the title screen have to differ from the same seconds without it.
 //
 // Usage: node qt_music_smoke.mjs <archive> <QUICKTIM.EXE>
 // The instruments are Apple's and Roland's and are not in this repository;
-// grimoire's suite leaves the installer at $TMPDIR/QUICKTIM.EXE.
+// after grimoire's suite the installer is at $TMPDIR/QUICKTIM.EXE.
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
@@ -19,7 +19,7 @@ if (!archivePath || !instrumentsPath) { console.error('usage: node qt_music_smok
 const here = n => new URL('./' + n, import.meta.url);
 const fail = m => { console.error('FAIL: ' + m); process.exit(1); };
 
-// --- the worker's scripts, as importScripts loads them
+// --- the worker's scripts, in the order of importScripts
 const worker = readFileSync(here('qt-music.js'), 'utf8');
 const names = worker.match(/importScripts\(\.\.\.\[([^\]]+)\]/);
 if (!names) fail('could not find the worker\'s importScripts list in qt-music.js');
@@ -47,7 +47,7 @@ async function boot() {
 }
 const put = (w, u8) => { const p = w.cw_alloc(u8.length); new Uint8Array(mem.buffer, p, u8.length).set(u8); return p; };
 
-// --- the tunes, off the module's disk as the page's readGameTunes reads them
+// --- the tunes, off the module's disk, with the page's readGameTunes
 const w0 = await boot();
 const name = enc.encode('Cythera Data');
 let p = put(w0, name);
@@ -62,7 +62,7 @@ for (let resid = 0x9000; resid <= 0x90FF; resid++) {
   if (d && d.length > 8) tunes.push({ resid, data: d, sum: g('qtTuneStreamChecksum')(d) });
 }
 if (tunes.length !== GAME_TUNES.length) fail(`${tunes.length} tunes in Cythera Data, ${GAME_TUNES.length} in the page's table`);
-tunes.forEach((t, i) => { if (t.sum !== (GAME_TUNES[i].sum >>> 0)) fail(`0x${t.resid.toString(16)} checksums to ${t.sum.toString(16)}, the page's table has ${GAME_TUNES[i].sum.toString(16)} (${GAME_TUNES[i].name})`); });
+tunes.forEach((t, i) => { if (t.sum !== (GAME_TUNES[i].sum >>> 0)) fail(`0x${t.resid.toString(16)} checksums to ${t.sum.toString(16)}, not the ${GAME_TUNES[i].sum.toString(16)} of the page's table (${GAME_TUNES[i].name})`); });
 // The control: one bit of a tune changed has to change its number.
 const bent = tunes[0].data.slice(); bent[bent.length - 9] ^= 1;
 if (g('qtTuneStreamChecksum')(bent) === tunes[0].sum) fail('the checksum did not notice a changed tune');
@@ -77,9 +77,9 @@ const wav = theme.wav, dv = new DataView(wav.buffer);
 if (dec.decode(wav.subarray(0, 4)) !== 'RIFF' || dv.getUint16(22, true) !== 2 || dv.getUint32(24, true) !== 22050 || dv.getUint16(34, true) !== 8)
   fail('the render is not 8-bit stereo at 22,050 Hz, which is what the fork mixes without converting');
 if (theme.missing.length) fail('the theme has no instrument for part ' + theme.missing.join(', '));
-if (Math.abs(theme.seconds - 97.1) > 1) fail(`the theme rendered ${theme.seconds.toFixed(1)} s long; it is 96 s and a second of tail`);
+if (Math.abs(theme.seconds - 97.1) > 1) fail(`the theme rendered ${theme.seconds.toFixed(1)} s long, not 96 s and a second of tail`);
 if (wav[wav.length - 1] !== 128 && wav[wav.length - 1] !== 127 && wav[wav.length - 1] !== 129) fail('the render ends on a cut, not a fade');
-console.log(`ok: ${lib.ids.length} instruments; the theme rendered in ${ms.toFixed(0)} ms, ${theme.seconds.toFixed(1)} s, ${(wav.length / 1048576).toFixed(1)} MB`);
+console.log(`ok: ${lib.ids.length} instruments, the theme rendered in ${ms.toFixed(0)} ms, ${theme.seconds.toFixed(1)} s, ${(wav.length / 1048576).toFixed(1)} MB`);
 
 // --- does it reach the mixer?
 async function themeAudio(install) {
@@ -107,4 +107,4 @@ const loud = b => { let n = 0; for (let i = 0; i < b.length; i += 8) if (Math.ab
 if (!loud(own)) fail('the game\'s theme played silence, so this run shows nothing');
 if (!loud(swapped)) fail('the rendered theme played silence');
 if (own.length === swapped.length && own.equals(swapped)) fail('installing the render changed nothing that reached the mixer');
-console.log(`ok: the theme's render installed as a recording and changed the music: ${loud(own)} non-silent checks of the built-in instruments, ${loud(swapped)} of QuickTime's`);
+console.log(`ok: the theme's render installed as a recording and changed the music, with ${loud(own)} non-silent checks of the built-in instruments, ${loud(swapped)} of QuickTime's`);

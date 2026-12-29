@@ -1,13 +1,13 @@
-// A save or a patch sent to a phone comes as a zip. This runs the page's
+// On a phone a save or a patch is in a zip. This runs the page's
 // zip reader, save import and patch unwrapping -- lifted out of index.html,
-// beside the vendored grimoire scripts as the page loads them -- over:
+// beside the vendored grimoire scripts in the page's order -- over:
 //
 //   - Rocky the Flying Chicken, the community's two characters zipped on a Mac
 //     in 2008, AppleDoubles under __MACOSX/ and a .DS_Store beside them;
 //   - a character zipped as the Finder's Compress zips one (`ditto -c -k
 //     --sequesterRsrc`), made here from the save store's I.M.Cheater;
 //   - the same file zipped by Info-ZIP, which drops the resource fork and the
-//     Finder type, and must be rejected by name rather than imported half;
+//     Finder type, so it must be rejected by name rather than imported half;
 //   - the .bin the Saves panel exports, zipped;
 //   - the Pumpkin Patch's .hqx, zipped.
 //
@@ -62,12 +62,12 @@ const read = p => new Uint8Array(readFileSync(p));
     if (names.join('|') !== 'Rocky the Flying Chicken|Rocky the Flying Chicken!')
       fail('Rocky', `took ${JSON.stringify(names)}`);
     else if (!recs.every(r => typeCode(r.type) === 'DelP' && typeCode(r.creator) === 'Delv' && r.rsrc.length === 3996))
-      fail('Rocky', 'a character came out without its type, creator or resource fork: ' +
+      fail('Rocky', 'a character came out without its type, creator or resource fork, ' +
            recs.map(r => `${typeCode(r.type)}/${typeCode(r.creator)} ${r.rsrc.length}`).join(', '));
     else if (recs.map(r => r.data.length).sort().join() !== '333099,333412')
       fail('Rocky', 'data forks of ' + recs.map(r => r.data.length).join(', '));
     else if (left.length) fail('Rocky', 'left out ' + left.join(', '));
-    else ok('Rocky the Flying Chicken: both characters, DelP/Delv, with their resource forks', 'the .DS_Store and the folder\'s AppleDouble passed over');
+    else ok('Rocky the Flying Chicken, both characters, DelP/Delv, with their resource forks', 'the .DS_Store and the folder\'s AppleDouble passed over');
   }
 }
 
@@ -94,14 +94,14 @@ else {
       else if (r.name !== 'I.M.Cheater' || typeCode(r.type) !== 'DelP' || typeCode(r.creator) !== 'Delv' || r.flags !== 0x0100)
         fail('Finder zip', `came out as ${r.name} ${typeCode(r.type)}/${typeCode(r.creator)} flags ${r.flags}`);
       else if (!Buffer.from(r.data).equals(Buffer.from(data)) || !Buffer.from(r.rsrc).equals(Buffer.from(rsrc)))
-        fail('Finder zip', 'a fork did not come back byte for byte');
+        fail('Finder zip', 'a fork is not the same byte for byte');
       else ok('a character zipped as the Finder zips one comes back whole', `${r.data.length} + ${r.rsrc.length} bytes, DelP/Delv`);
     }
     // Info-ZIP writes no AppleDouble. The data fork alone is not a character.
     execFileSync('zip', ['-q', '-X', '-j', join(tmp, 'plain.zip'), file]);
     let msg = '';
     try { await savesFromFile(asFile('plain.zip', read(join(tmp, 'plain.zip')))); } catch (e) { msg = e.message; }
-    if (!/lost its resource fork/.test(msg)) fail('plain zip', msg ? 'rejected, but with no reason given: ' + msg : 'it was imported without its resource fork');
+    if (!/resource fork was lost/.test(msg)) fail('plain zip', msg ? 'rejected, but with no reason given, ' + msg : 'it was imported without its resource fork');
     else ok('a zip that dropped the resource fork is rejected, with the reason', msg);
 
     // The Saves panel's export, zipped.
@@ -127,7 +127,7 @@ else {
     const bad = read(join(tmp, 'stored.zip')); bad[30 + 'I.M.Cheater.bin'.length + 200] ^= 1;
     msg = '';
     try { await savesFromFile(asFile('bad.zip', bad)); } catch (e) { msg = e.message; }
-    if (!/checksum/.test(msg)) fail('corrupt zip', msg ? 'rejected for the wrong reason: ' + msg : 'a corrupted entry was imported');
+    if (!/checksum/.test(msg)) fail('corrupt zip', msg ? 'rejected for the wrong reason, ' + msg : 'a corrupted entry was imported');
     else ok('a corrupted entry fails its checksum', msg);
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 }
@@ -193,6 +193,6 @@ else {
   }
 }
 
-if (said.length) console.log('  page printed: ' + said.join(' / '));
+if (said.length) console.log('  from the page: ' + said.join(' / '));
 console.log(failures ? `${failures} failure(s)` : `all passed${skips ? `, ${skips} skipped` : ''}`);
 process.exit(failures ? 1 : 0);

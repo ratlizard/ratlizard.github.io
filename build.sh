@@ -1,12 +1,12 @@
 #!/bin/sh
-# Build the browser module from the systemless fork checked out beside this
-# repository, and put it where www/index.html loads it.
+# Build the browser module from the checkout of the systemless fork beside
+# this repository, and put it where www/index.html loads it.
 #
 # Two toolchain facts, both learned the hard way on 4 September 2026:
 # - rust-lld is dynamically linked against the toolchain's libLLVM.dylib
 #   and is spawned without that directory on its loader path, so the link
-#   step aborts with "Library not loaded: @rpath/libLLVM.dylib" unless
-#   DYLD_FALLBACK_LIBRARY_PATH names it. `cargo check` never links, which is
+#   step aborts with "Library not loaded: @rpath/libLLVM.dylib" unless it is
+#   in DYLD_FALLBACK_LIBRARY_PATH. `cargo check` never links, which is
 #   why tools/wasm_check.sh never saw this.
 # - Homebrew's rust has no wasm32 standard library and comes first on PATH, so the
 #   rustup toolchain is named explicitly, as tools/wasm_check.sh does.

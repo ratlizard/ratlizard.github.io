@@ -15,12 +15,13 @@
 
 const DB = "cythera-saves";
 const STORE = "files";
-const EVERY = 10000; // ms between copies; the page stores the game's writes every 2 s
+const EVERY = 10000; // ms between copies; the game's writes are in the page's store every 2 s
 const MAGIC = 0x53425943; // "CYBS", little-endian, at the start of every payload
 const VERSION = "1";
 
 // The store and its version are the page's. It is opened here at whatever
-// version exists, and created only on a fresh install restoring from the
+// version exists. It is created only on a fresh install restoring from
+// the
 // Board before the page has opened it.
 function openDb(version) {
   return new Promise((resolve, reject) => {
@@ -32,7 +33,7 @@ function openDb(version) {
     };
     req.onsuccess = () => {
       const db = req.result;
-      // Closed at once when the page opens a newer version, so its upgrade goes ahead.
+      // Closed immediately when a newer version is opened, so its upgrade goes ahead.
       db.onversionchange = () => db.close();
       if (db.objectStoreNames.contains(STORE)) return resolve(db);
       const next = db.version + 1;
@@ -95,7 +96,7 @@ export function startSaveMirror(save, session, report) {
     let written = 0;
     for (const meta of await save.list()) {
       let rec = null;
-      try { rec = decode(await save.load(meta.id)); } catch (e) { report("saves", `could not read ${meta.description}: ${e.message}`); }
+      try { rec = decode(await save.load(meta.id)); } catch (e) { report("saves", `could not read ${meta.description}, ${e.message}`); }
       if (!rec || !rec.key) continue;
       mirrored.set(rec.key, { id: meta.id, savedAt: rec.savedAt });
       const mine = have.get(rec.key);
@@ -108,8 +109,8 @@ export function startSaveMirror(save, session, report) {
   })().catch((e) => report("saves", "restore failed: " + e.message))
     .finally(() => { restoring = false; });
 
-  // Play waits for the restore, because the page reads the store once, when
-  // the game loads, and a record written after that is not on the game's disk.
+  // Play waits for the restore, because the store is read only once, at the
+  // game's load, and a record written after that is not on the game's disk.
   const play = document.getElementById("play");
   let queued = false;
   addEventListener("click", (e) => {
@@ -132,7 +133,7 @@ export function startSaveMirror(save, session, report) {
       const bytes = encode(rec);
       const name = rec.path.split("/").pop().slice(0, maxName);
       if (bytes.length > maxData) {
-        report("saves", `${name} is ${bytes.length} bytes, over the Board's ${maxData}; not copied`);
+        report("saves", `${name} is ${bytes.length} bytes, over the Board's ${maxData}, so not copied`);
         continue;
       }
       if (m) {

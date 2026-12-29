@@ -61,7 +61,7 @@ for _ in range(count):
 if at != len(pack):
     sys.exit(f"{pack_path}: {len(pack) - at} bytes after the last file")
 if len(found) != 1:
-    sys.exit(f"{pack_path}: {len(found)} programs found, not one")
+    sys.exit(f"{pack_path}: the count of programs is {len(found)}, not one")
 if scenario and len(swapped) != 1:
     sys.exit(f"{pack_path}: {len(swapped)} files named Cythera Data found, not one")
 pathlib.Path(out_path).write_bytes(out)

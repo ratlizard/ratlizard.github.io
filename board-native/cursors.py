@@ -1,10 +1,10 @@
 """Writes some of the program's color cursors ('crsr') as PNG files, for the
 chef's dial (Rings.java): python3 cursors.py <Cythera.rsrc> <out folder> <id>...
 
-A crsr resource has a PixMap, its pixels and its color table at offsets from
+In a crsr resource there is a PixMap, its pixels and its color table at offsets from
 its start, and a one-bit mask at byte 52, after the 32 bytes of the
 one-bit image at byte 20 (Inside Macintosh: Imaging With QuickDraw, 'crsr';
-grimoire's decodeCrsr reads the same offsets). A pixel is drawn where the mask is set; where it is clear the
+the same offsets as in grimoire's decodeCrsr). A pixel is drawn where the mask is set; where it is clear the
 cursor inverts the screen, which a picture of it cannot show, so those
 pixels are left clear.
 """

@@ -339,7 +339,7 @@ function qtAtoms(bytes, start, end, depth, out) {
 /* One 'ssai' resource, read. Its samples may be in another instrument's
    resource: of the 1,544 key ranges in the QuickTime 3 set, the GS
    variations' borrow the base instrument's samples (an 'iref' beside the
-   'sdsc' names it), and sample ids are unique across the whole set, so
+   'sdsc' is the pointer to it), and sample ids are unique across the whole set, so
    `sampleOf(id)` looks one up wherever it is. A key range may have a 'knbl'
    which overrides the instrument's: 535 of them have a whole
    envelope, 319 a transpose (knob 0x12, semitones in 8.8). */
@@ -622,7 +622,7 @@ function qtmaRender(events, tones, lib, opts) {
        time times "Velocity To Attack Time" raised to the velocity over
        128, its decay the knob's times "Key To Decay Time" raised to the
        key over 128. Envelope 2 has separate knobs and no scaling; it is
-       the pitch envelope where knob 0x35 names it, as every instrument in
+       the pitch envelope where knob 0x35 is set to it, as every instrument in
        the set does. */
     const ms = v => v / 1000 * rate;
     const env = makeEnv(

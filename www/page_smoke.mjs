@@ -4,7 +4,8 @@
 // catch it. Usage: node page_smoke.mjs
 import { readFileSync } from 'node:fs';
 const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
-// Every inline block, in order and in one scope, as the page runs them:
+// Every inline block, in order and in one scope, the same as in the
+// page:
 // Carmen mode's block follows the main one, after a <style>.
 const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).join('\n');
 const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]);
@@ -21,7 +22,7 @@ const stubs = { document, window, matchMedia: () => ({ matches: true }), localSt
   indexedDB: { open: () => ({}) }, TextDecoder, TextEncoder, URLSearchParams, console, Math, JSON, Object, Number, String, Array, Promise, Error, Map, Set, Uint8Array, Uint8ClampedArray, DataView, Blob: function () {}, URL, confirm: () => false, alert() {} };
 const fn = new Function(...Object.keys(stubs), script.replace(/^\s*'use strict';/, ''));
 fn(...Object.values(stubs));
-console.log('page script ran to the end');
+console.log('page script complete');
 
 // The vendored grimoire files and this script share one global scope, so a
 // top-level name declared in both is one silently replacing the other. The
@@ -31,5 +32,5 @@ const tops = src => new Set([...src.matchAll(/^(?:async\s+)?(?:function\s*\*?\s*
 const mine = tops(script), clashes = [];
 for (const f of [...html.matchAll(/<script src="(delv\/[^"]+)"/g)].map(m => m[1]))
   for (const name of tops(readFileSync(new URL('./' + f, import.meta.url), 'utf8'))) if (mine.has(name)) clashes.push(`${name} (${f})`);
-if (clashes.length) { console.error('FAIL: the page redeclares names that the vendored scripts define: ' + clashes.join(', ')); process.exit(1); }
+if (clashes.length) { console.error('FAIL: names of the vendored scripts redeclared in the page, ' + clashes.join(', ')); process.exit(1); }
 console.log('no top-level name is declared both here and in delv/');

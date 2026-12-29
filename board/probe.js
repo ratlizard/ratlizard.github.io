@@ -38,8 +38,9 @@ export function startProbe(Board, { show = true } = {}) {
     }, { capture: true, passive: true });
   }
 
-  // The page logs only the message of an uncaught error, and every panic in
-  // the module has the message "unreachable"; the stack shows which call it was.
+  // The page logs only the message of an uncaught error, and the message of
+  // every panic in the module is "unreachable"; the stack shows which call it
+  // was.
   window.addEventListener("error", (e) => {
     if (e.error && e.error.stack) console.log(`[board-probe] stack: ${e.error.stack}`);
   });

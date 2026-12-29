@@ -69,7 +69,7 @@
 
    LOAD ORDER: after mac-bytes.js (u16be, u32be, fourcc, decodeMacRoman,
    crc32), mac-containers.js (sniffMacContainer) and mac-stuffit.js
-   (parseStuffItArchive, stuffItFork) -- sniffViseInstaller uses both.
+   (parseStuffItArchive, stuffItFork) -- both are for sniffViseInstaller.
    A classic script, like the rest of js/: no import, no export, globals. */
 
 /* ---- the byte substitution -------------------------------------------- */

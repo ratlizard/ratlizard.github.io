@@ -270,7 +270,7 @@ function writeResourceFork(resources, opts) {
   const macOf = r => encodeMacRoman(nameOf(r)).slice(0, 255);
   /* A FOURTH order. Where a resource records the offset its name had, the name
      goes back there; Cythera Data's name list is not in reference-list order
-     and writing it that way moved two `eSTM` names eight bytes and nothing
+     and writing it that way moved the names of two `eSTM`s by eight bytes and nothing
      else. In a new fork there are no such offsets, and the names are
      simply laid down one after another as the map is walked. */
   const keepNameOffs = named.length > 0 && named.every(r => typeof r.nameOff === 'number' && r.nameOff >= 0);

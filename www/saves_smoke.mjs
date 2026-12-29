@@ -1,6 +1,7 @@
 // Exercise the save path under Node: load, import a file as the page would
 // restore one, start, run to the start screen, scan for changed files, read
-// them back, acknowledge, and prove a second scan offers nothing.
+// them back, acknowledge, and prove that there is nothing in a second
+// scan.
 // Usage: node saves_smoke.mjs <archive>
 import { readFileSync } from 'node:fs';
 const wasmBytes = readFileSync(new URL('./cythera_web.wasm', import.meta.url));
@@ -24,8 +25,8 @@ let done = 0; while (done < 85_000_000) done += w.cw_run_headless(2_000_000);
 const report = () => { const k = w.cw_save_scan(); const names = []; for (let i = 0; i < k; i++) names.push(dec.decode(new Uint8Array(mem.buffer, w.cw_save_path_ptr(i), w.cw_save_path_len(i))) + ` (${String.fromCharCode(...[24,16,8,0].map(s => w.cw_save_type(i) >>> s & 255))}, ${w.cw_save_data_len(i)}+${w.cw_save_rsrc_len(i)})`); return names; };
 const first = report(); console.log('scan 1:', first);
 w.cw_save_ack();
-console.log('scan 2 after ack:', report());
+console.log('scan 2 after ack', report());
 const importedUnchanged = !first.some(s => s.includes('Smoke Test'));
-console.log(importedUnchanged ? 'ok: the imported file was not offered back unchanged' : 'FAIL: imported file offered back');
+console.log(importedUnchanged ? 'ok: the unchanged import is not in the scan' : 'FAIL: the unchanged import is in the scan');
 const licence = first.some(s => /License|thaumaturgy/.test(s));
-console.log(licence ? 'FAIL: licence or log offered' : 'ok: licence and log excluded');
+console.log(licence ? 'FAIL: license or log offered' : 'ok: license and log excluded');

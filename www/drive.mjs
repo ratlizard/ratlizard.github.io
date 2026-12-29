@@ -3,7 +3,7 @@
 // Usage: node drive.mjs <archive> <save-dir|-> <out-dir> action...
 //   wait S | click V H | move V H | key MAC CH | menu TITLE ITEMREGEX | frame NAME
 // The save dir is a desktop-store folder holding data.fork, resource.fork
-// and metadata.json; it is imported before the game starts.
+// and metadata.json; it is imported before the start of the game.
 import { readFileSync, writeFileSync } from 'node:fs';
 const [,, archivePath, saveDir, outDir, ...actions] = process.argv;
 const wasmBytes = readFileSync(new URL('./cythera_web.wasm', import.meta.url));
@@ -17,8 +17,8 @@ const game = readFileSync(archivePath);
 // for the desktop runner. Set before cw_load, which is where the executable
 // is chosen.
 if (process.env.PPC === '1') w.cw_prefer_powerpc(1);
-// SIZE=WxH requests a guest screen other than 800x600 -- the page requests a
-// tall one in portrait on a phone, which 800x600 never exercises.
+// SIZE=WxH requests a guest screen other than 800x600 -- on a phone in
+// portrait it is a tall one, a case never covered by 800x600.
 const [SW, SH] = (process.env.SIZE || '800x600').split('x').map(Number);
 if (w.cw_load(alloc(game), game.length, Math.floor(Date.now()/1000) + 2082844800, SW, SH) !== 0) process.exit(1);
 // Import every desktop-store folder under the save dir (each has
@@ -36,8 +36,9 @@ function importTree(dir) {
   for (const e of readdirSync(dir)) if (statSync(dir + '/' + e).isDirectory()) importTree(dir + '/' + e);
 }
 if (saveDir !== '-') importTree(saveDir);
-// A Magpie patch, merged into Cythera Data before the game starts, exactly as
-// index.html does it: read the archive back out of the disk, merge in
+// A Magpie patch, merged into Cythera Data before the start of the game,
+// exactly the same as in index.html: read the archive back out of the disk,
+// merge in
 // JavaScript, hand it to cw_import. CW_PATCH is the path of the patch file itself (the
 // bare Delver Archive, not a .sit). This is how a patched run is reproduced
 // without a browser.
@@ -95,7 +96,7 @@ for (let i = 0; i < actions.length;) {
   // dialog is answered by the runner (the first file of a matching type in
   // the default directory) instead of being tracked as a real dialog.
   else if (a === 'hwait') { let n = Number(actions[i++]) * 1_000_000, d = 0; while (d < n) { const r = w.cw_run_headless(Math.min(2_000_000, n - d)); if (!r || !w.cw_running()) break; d += r; } }
-  else if (a === 'audio') { const secs = Number(actions[i++]); const base = w.cw_tick(); let total = 0, loud = 0; for (let k = 1; k <= secs * 60; k++) { const dl = base + Math.floor(k / 60 * VBL); let s = 0; while (w.cw_tick() < dl && s < 2_000_000) { const r = w.cw_run(2_000_000 - s, dl, 0); if (!r || !w.cw_running()) break; s += r; } w.cw_mix_audio(367); const n = w.cw_audio_len(); const buf = new Uint8Array(mem.buffer, w.cw_audio_drain(), n); total += n; for (let j = 0; j < n; j += 8) if (Math.abs(buf[j] - 128) > 4) loud++; } console.log(`audio over ${secs} s: ${total} samples, ${loud} loud checks, tick ${w.cw_tick()}`); }
+  else if (a === 'audio') { const secs = Number(actions[i++]); const base = w.cw_tick(); let total = 0, loud = 0; for (let k = 1; k <= secs * 60; k++) { const dl = base + Math.floor(k / 60 * VBL); let s = 0; while (w.cw_tick() < dl && s < 2_000_000) { const r = w.cw_run(2_000_000 - s, dl, 0); if (!r || !w.cw_running()) break; s += r; } w.cw_mix_audio(367); const n = w.cw_audio_len(); const buf = new Uint8Array(mem.buffer, w.cw_audio_drain(), n); total += n; for (let j = 0; j < n; j += 8) if (Math.abs(buf[j] - 128) > 4) loud++; } console.log(`audio over ${secs} s, ${total} samples, ${loud} loud checks, tick ${w.cw_tick()}`); }
   else if (a === 'debug') console.log('sound path:', dec.decode(new Uint8Array(mem.buffer, w.cw_audio_debug(), w.cw_audio_debug_len())));
   else if (a === 'frame') frame(actions[i++]);
   else { console.log('unknown action', a); break; }

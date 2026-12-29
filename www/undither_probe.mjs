@@ -1,10 +1,10 @@
 // Does the Undither button's filter do what grimoire's does? Boots the real
 // page in headless Chrome, lets the game reach its start board, and puts one
 // frame through three things: the page's WebGL filter, the same filter with
-// the lock on the game's animated colours taken off, and grimoire's
+// the lock on the game's animated colors taken off, and grimoire's
 // undither() from js/delv-graphics.js run on the CPU with the one stage the
-// GPU version leaves out, stray-colour repair, switched off. It fails if the filter changes nothing, if the GPU and grimoire
-// differ by more than a rounding error, or if a pixel in an animated colour
+// GPU version leaves out, stray-color repair, switched off. It fails if the filter changes nothing, if the GPU and grimoire
+// differ by more than a rounding error, or if a pixel in an animated color
 // is touched while the lock is on -- and it reports whether the lock was put to
 // the test at all, which it is only if taking it off changes such a pixel.
 //
@@ -121,8 +121,8 @@ await click('#undither');
 const on = await run(`({ pressed: document.getElementById('undither').getAttribute('aria-pressed'),
   stored: localStorage.getItem('undither'), built: !!unditherGL })`);
 if (!on.built) fail('the filter is built', 'no WebGL pipeline: ' + (await run(`document.getElementById('log').textContent.slice(-300)`)));
-else if (on.pressed !== 'true' || on.stored !== '1') fail('the button turns it on and the setting is stored', JSON.stringify(on));
-else ok('the button turns it on, and the choice is remembered');
+else if (on.pressed !== 'true' || on.stored !== '1') fail('the filter is on after a press and the setting is stored', JSON.stringify(on));
+else ok('the filter is on after a press, and the choice is remembered');
 if (!on.built) process.exit(1);
 
 // ---- one frame, three ways --------------------------------------------------
@@ -141,7 +141,7 @@ const r = await run(`(() => {
     rc.drawImage(unditherGL.canvas, 0, 0); return rc.getImageData(0, 0, W, H).data;
   };
   // grimoire's arithmetic first, for the comparison with grimoire; then the
-  // blending in light the page uses, for the brightness check.
+  // page's blending in light, for the brightness check.
   const locked = gpu(true, false), unlocked = gpu(false, false), lit = gpu(true, true);
   unditherGL.light = UNDITHER.light;
   const lockMask = new Uint8Array(W * H);
@@ -170,7 +170,7 @@ const r = await run(`(() => {
     }
     if (pixWorst > 2) { over2++; if (atEnd) overAtEnds++; }
   }
-  // Light, on the pixels the filter changes: sRGB decoded, Rec. 709 weights.
+  // Light, on the changed pixels: decoded from sRGB, with Rec. 709 weights.
   const lin = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
   const L = (a, i) => 0.2126 * lin(a[i * 4]) + 0.7152 * lin(a[i * 4 + 1]) + 0.0722 * lin(a[i * 4 + 2]);
   let lightRaw = 0, lightStored = 0, lightLit = 0, lightN = 0;
@@ -182,8 +182,8 @@ const r = await run(`(() => {
            raw: png(raw), out: png(lit) };
 })()`);
 
-if (r.noIndices) { fail('the module gives the palette indices', 'cw_render_indices answered null: the screen is not 8 bits deep, or not the page\'s size'); process.exit(1); }
-ok('the module gives the palette indices', `${r.W}x${r.H}`);
+if (r.noIndices) { fail('the palette indices are there', 'cw_render_indices is null, so the screen is not 8 bits deep, or not the page\'s size'); process.exit(1); }
+ok('the palette indices are there', `${r.W}x${r.H}`);
 if (!r.changed) fail('the filter changes the frame', 'not one pixel differs from the unfiltered frame');
 else ok('the filter changes the frame', `${r.changed} of ${r.W * r.H} pixels (grimoire's changes ${r.refChanged})`);
 // Floats against doubles: near the detector's threshold a small difference in
@@ -197,17 +197,17 @@ if (r.meanDiff > 0.25 || r.over2 > limit)
   fail('the GPU matches grimoire', `mean ${r.meanDiff.toFixed(3)}, ${r.over2} pixels more than 2 apart (limit ${limit}), worst ${r.worst}`);
 else ok('the GPU matches grimoire', `mean |difference| ${r.meanDiff.toFixed(3)} of 255, ${r.over2} pixels more than 2 apart, worst ${r.worst}`);
 if (r.stageOver2 <= limit * 4)
-  fail('the agreement check can fail', `grimoire without its supersample is only ${r.stageOver2} pixels from itself with it`);
-else ok('the agreement check can fail', `grimoire without its supersample is ${r.stageOver2} pixels more than 2 away`);
+  fail('a control for the agreement', `grimoire without its supersample is only ${r.stageOver2} pixels from itself with it`);
+else ok('a control for the agreement', `grimoire without its supersample is ${r.stageOver2} pixels more than 2 away`);
 // Blending in light leaves a dithered area as bright as it looked; grimoire's
 // arithmetic, the control, darkens it.
 if (Math.abs(r.litLoss) > 0.01) fail('blending in light preserves the brightness', `${(100 * r.litLoss).toFixed(2)}% over ${r.lightN} changed pixels`);
 else ok('blending in light preserves the brightness', `${(100 * r.litLoss).toFixed(2)}% over ${r.lightN} changed pixels, against ${(100 * r.storedLoss).toFixed(2)}% with grimoire's arithmetic`);
-if (r.storedLoss > -0.02) console.log(`  note the brightness check was not tested: grimoire's arithmetic loses only ${(100 * r.storedLoss).toFixed(2)}% here`);
-if (r.animTouched) fail('animated colours are left alone', `${r.animTouched} of ${r.animated} changed`);
-else ok('animated colours are left alone', `${r.animated} such pixels, none changed`);
+if (r.storedLoss > -0.02) console.log(`  note the brightness check was not tested, since the loss in grimoire's arithmetic is only ${(100 * r.storedLoss).toFixed(2)}% here`);
+if (r.animTouched) fail('animated colors are left alone', `${r.animTouched} of ${r.animated} changed`);
+else ok('animated colors are left alone', `${r.animated} such pixels, none changed`);
 if (r.animTouchedUnlocked) ok('the lock was tested', `without it ${r.animTouchedUnlocked} of them change`);
-else console.log(`  note the lock was not tested: this frame's ${r.animated} animated pixels are unchanged even without it`);
+else console.log(`  note the lock was not tested. This frame's ${r.animated} animated pixels are unchanged even without it`);
 
 if (dumpDir) {
   mkdirSync(dumpDir, { recursive: true });
