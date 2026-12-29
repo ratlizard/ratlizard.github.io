@@ -8,10 +8,6 @@ Guidance for AI assistants working in this repository.
 player: Cythera running in WebAssembly on the `wolflizard` fork of
 systemless. It serves at the bare **https://ratlizard.github.io/**.
 
-It was `web/` inside `ratlizard/alchemy` until 8 September 2026, split out
-with `git subtree split -P web`, so its history before that date is
-alchemy's and the early commit messages say "web:".
-
 **The game is not in this repository and never will be.** The page fetches
 the installer from archive.org when it opens, or takes a `game.sit` served
 beside it.
@@ -70,13 +66,10 @@ because the URL is the expensive part to redo:
 - The archive.org fetch survives `require-corp`. COEP blocks cross-origin
   *no-cors* subresources that carry no `Cross-Origin-Resource-Policy`; a
   CORS-mode `fetch()` that passes its CORS check is not blocked, and
-  archive.org's `/cors/` path is exactly that. (This was stated the other way
-  round in conversation on 8 September 2026 and is wrong that way.)
+  archive.org's `/cors/` path is exactly that.
 
-The hosting question was asked and answered the same day: **stay on GitHub
-Pages.** Netlify's analytics is paid, Cloudflare's free tier is a beacon
-script that could be added here without moving, and neither buys a header
-that `coi-serviceworker` does not already give.
+The host is GitHub Pages, as settled on 8 September 2026 (`PLAYER-NOTES.md`,
+*The guide's text before the cut of 29 December 2026*).
 
 ## The two paths that must agree
 
@@ -145,8 +138,8 @@ the disk with `cw_vfs_stage`, merge in JavaScript, hand the result to
 `cw_import`. The packaged copy is never touched and nothing is written back;
 the patch is stored and re-merged at every load.
 
-`mergeDelverPatch` is **grimoire's**, and `www/delv/` holds four of its
-`js/` files verbatim — `delv/README.md` says which and why, and
+`mergeDelverPatch` is **grimoire's**, and exact copies of some of grimoire's
+`js/` files are in `www/delv/`. The list and the reasons are in `delv/README.md`, and
 `delv/check_copies.sh` compares them against the grimoire checkout beside this
 repository. Fix format bugs there and re-copy.
 
@@ -163,12 +156,8 @@ to IndexedDB as if the guest had written it.
 The one published patch is the Pumpkin Patch, twelve tile sheets. It is
 distributed as a `.hqx` wrapping a `.sit`, and the page opens all of it, zipped
 or not: BinHex and MacBinary are unwrapped, and a StuffIt archive is read and the first entry
-in it that is a Delver Archive taken, which is what the patch is. That last
-part only works because grimoire's `js/mac-stuffit.js` learned StuffIt's
-methods 13 and 15 in September 2026 — before that the page refused the
-download and named what to extract, which on a phone cannot be acted on at
-all. `CW_PATCH=<file>` on `drive.mjs` reproduces a patched run without a
-browser.
+in it that is a Delver Archive taken, which is what the patch is.
+`CW_PATCH=<file>` on `drive.mjs` reproduces a patched run without a browser.
 
 ## Conventions
 
